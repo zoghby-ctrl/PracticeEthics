@@ -51,7 +51,7 @@ export default async function handler(req, res) {
     !timingSafeEqual(Buffer.from(hash,'hex'),createHash('sha256').update(pass).digest())){
     return sendJson(res,401,{error:'Tutor pass required.'});
   }
-  const key=process.env.PRACTICEETHICS_OPENAI_KEY?.trim();
+  const key=process.env.OPENAI_API_KEY?.trim();
   if(!key || !process.env.BLOB_READ_WRITE_TOKEN) return sendJson(res,503,{error:'Tutor setup is incomplete.'});
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};

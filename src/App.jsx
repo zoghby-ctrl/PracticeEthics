@@ -8,7 +8,7 @@ import SessionSetup from './components/SessionSetup.jsx';
 import SessionView from './components/SessionView.jsx';
 import SessionResult from './components/SessionResult.jsx';
 import ProgressPage,{DataActions} from './components/ProgressPage.jsx';
-import TutorPage from './components/TutorPage.jsx';
+import TutorPage,{openTutor} from './components/TutorPage.jsx';
 import {FinalNight,RevisionPack} from './components/Revision.jsx';
 import {Dialog,CheckRow} from './components/Shared.jsx';
 import {PageFooter} from './components/ui.jsx';
@@ -25,7 +25,7 @@ function Tutor({state}){
 export default function App(){
   const [load]=useState(loadProgress);
   const [p,setP]=useState(load.progress), [stored,setStored]=useState(load.persistent);
-  const [page,setPage]=useState(p.active?'session':'home'), [result,setResult]=useState(null);
+  const [page,setPage]=useState(p.active?'session':openTutor?'tutor':'home'), [result,setResult]=useState(null);
   const [prefs,setPrefs]=useState(false), [menu,setMenu]=useState(false);
   const [lecture,setLecture]=useState(1), [filters,setFilters]=useState({});
   const [now,setNow]=useState(Date.now);

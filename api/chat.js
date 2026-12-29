@@ -1,3 +1,5 @@
+import {createHash,timingSafeEqual} from 'node:crypto';
+import {reserve, model, outputLimit, inputBytes} from '../src/lib/tutor-budget.js';
 import { formatSource, summaries } from '../src/data/course-content.js';
 
 const stopWords = new Set(['about','after','also','and','are','can','could','does','from','have','help','into','what','when','where','which','with','would','your','this','that','the','why','how','explain','please','tell','give','some','more','than','then','them','they','their','was','were','will','should','course','lecture','pdf','notes','five','four','three','two','one','first','second','third','fourth','fifth']);
@@ -31,26 +33,31 @@ function sendJson(res, status, body) {
 }
 
 export default async function handler(req, res) {
-  const allowedOrigin = process.env.ALLOWED_ORIGIN;
-  const requestOrigin = req.headers.origin;
-  if (allowedOrigin && requestOrigin === allowedOrigin) {
-    res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
-    res.setHeader('Vary', 'Origin');
-  }
-  if (req.method === 'OPTIONS') {
-    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-    res.statusCode = 204;
+  const allowedOrigin = 'https://zoghby-ctrl.github.io';
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Vary','Origin');
+  if(req.headers.origin!==allowedOrigin) return sendJson(res,403,{error:'Origin denied'});
+  res.setHeader('Access-Control-Allow-Origin',allowedOrigin);
+  if(req.method==='OPTIONS'){
+    res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers','Content-Type, X-Tutor-Pass');
+    res.statusCode=204;
     return res.end();
   }
-  if (req.method !== 'POST') return sendJson(res, 405, { error: 'Use POST.' });
-  if (!process.env.OPENAI_API_KEY) return sendJson(res, 503, { error: 'AI tutor is not configured.' });
+  if(req.method!=='POST')return sendJson(res,405,{error:'Use POST.'});
+  const hash=process.env.TUTOR_PASS_HASH?.trim();
+  const pass=req.headers['x-tutor-pass'];
+  if(!hash || !/^[a-f0-9]{64}$/.test(hash) || typeof pass!=='string' || !/^[a-f0-9]{24}$/.test(pass) ||
+    !timingSafeEqual(Buffer.from(hash,'hex'),createHash('sha256').update(pass).digest())){
+    return sendJson(res,401,{error:'Tutor pass required.'});
+  }
+  const key=process.env.PRACTICEETHICS_OPENAI_KEY?.trim();
+  if(!key || !process.env.BLOB_READ_WRITE_TOKEN) return sendJson(res,503,{error:'Tutor setup is incomplete.'});
 
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const message = typeof body.message === 'string' ? body.message.trim().slice(0, 1800) : '';
   if (!message) return sendJson(res, 400, { error: 'A question is required.' });
   if (/\b(?:what|which) (?:ai )?model (?:are|is) (?:you|the (?:ai )?tutor) (?:using|running|powered by)\b/i.test(message)) {
-    const model = process.env.OPENAI_MODEL || 'gpt-6-luna';
     return sendJson(res, 200, { answer: `This AI Tutor is configured to use OpenAI’s ${model} model. That’s server configuration, not information from the lecture PDFs.`, citations: [] });
   }
 
@@ -72,12 +79,14 @@ If the learner asks you to select or reveal a multiple-choice answer, do not giv
 COURSE SUMMARY CONTEXT:
 ${sourceContext}`;
 
-  const history = Array.isArray(body.history) ? body.history.slice(-4) : [];
-  const input = history.map((entry) => ({
-    role: entry?.role === 'assistant' ? 'assistant' : 'user',
-    content: typeof entry?.content === 'string' ? entry.content.slice(0, 900) : '',
-  })).filter((entry) => entry.content);
-  if (!input.length || input[input.length - 1].role !== 'user') input.push({ role: 'user', content: message });
+  const history = Array.isArray(body.history) ? body.history.slice(-4,-1) : [];
+  const input = history.filter(entry=>typeof entry?.content==='string' && entry.content.trim()).map(entry=>({
+    role:entry.role==='assistant'?'assistant':'user', content:entry.content.slice(0,700)
+  }));
+  input.push({role:'user',content:message});
+  const size = ()=>Buffer.byteLength(instructions)+Buffer.byteLength(JSON.stringify(input));
+  while(size()>inputBytes && input.length>1) input.shift();
+  if(size()>inputBytes) return sendJson(res,413,{error:'Shorten the question.'});
 
   if (directAnswerRequest) {
     const source = relevant[0]?.sources[0];
@@ -89,15 +98,18 @@ ${sourceContext}`;
     });
   }
 
+  let remaining;
+  try { remaining=await reserve(); }
+  catch { return sendJson(res,503,{error:'Budget unavailable. No request sent.'}); }
+  if(remaining===null)return sendJson(res,429,{error:'Tutor allowance exhausted.'});
   try {
     const response = await fetch('https://api.openai.com/v1/responses', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: process.env.OPENAI_MODEL || 'gpt-6-luna', reasoning: { effort: 'low' }, instructions, input, max_output_tokens: 500 }),
+      method: 'POST', signal:AbortSignal.timeout(35000),
+      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, service_tier:'default', store:false, reasoning: { effort: 'low' }, instructions, input, max_output_tokens: outputLimit }),
     });
     if (!response.ok) {
-      const detail = await response.text();
-      console.error('OpenAI Responses API request failed:', response.status, detail.slice(0, 500));
+      console.error('OpenAI Responses API request failed:', response.status);
       return sendJson(res, 502, { error: 'The AI tutor could not complete the request.' });
     }
     const data = await response.json();
@@ -110,9 +122,8 @@ ${sourceContext}`;
       .trim();
     if (!answer) return sendJson(res, 502, { error: 'The AI tutor returned an empty response.' });
     const citations = [...new Map(relevant.flatMap((item) => item.sources).map((source) => [formatSource(source), source])).values()].slice(0, 6);
-    return sendJson(res, 200, { answer, citations });
-  } catch (error) {
-    console.error('OpenAI Responses API request error:', error?.message || error);
+    return sendJson(res, 200, { answer, citations, remaining, ai:true });
+  } catch {
     return sendJson(res, 502, { error: 'The AI tutor is temporarily unavailable.' });
   }
 }

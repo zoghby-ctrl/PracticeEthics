@@ -551,3 +551,8 @@ html:has(dialog[open]){overflow:hidden}
   .hero .hero-action { padding-inline: 10px; font-size: 13px }
   .hero .eyebrow { font-size: 8.7px }
 }
+
+.tutor-access{padding:16px 20px;margin-bottom:16px;font-weight:620;font-size:14px}
+.tutor-access small{display:block;margin-top:7px}
+.tutor-access input#tutor-pass{flex:1;min-width:min(190px,100%);max-width:340px}
+.tutor-connection-note{margin-bottom:15px}

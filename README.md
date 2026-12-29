@@ -40,6 +40,8 @@ The revised 276-question PDF repeats the ten sheets. Keys were compared by answe
 
 ## Tutor
 
-The course guide searches all ten lectures locally. The existing optional server-side tutor in `api/chat.js` retains `OPENAI_API_KEY`, `OPENAI_MODEL`, and `ALLOWED_ORIGIN` on the server. Frontend opt-in uses `VITE_AI_ENDPOINT_ENABLED=true` and `VITE_AI_API_BASE_URL` for the endpoint origin. Keep keys server-side. Static hosting alone uses the local guide.
+The local guide searches ten lectures. The GitHub Pages build uses VITE_AI_ENDPOINT_ENABLED and VITE_AI_API_BASE_URL for the optional Vercel endpoint. Production uses PRACTICEETHICS_OPENAI_KEY, TUTOR_PASS_HASH and a private BLOB_READ_WRITE_TOKEN. Never publish secrets, the private unlock file or its URL. The previous key variable is ignored.
+
+The budget store reserves $0.005 permanently before each standard GPT-5 mini call, up to 198 attempts shared across devices. There is no automatic reset. Preserving the private store and its ledger across deployments is essential. The estimate assumes $0.25 input and $2 output per million text tokens. Recheck pricing before changing models. This protects requests through this deployment only. It does not limit other uses of a key or set provider account limits.
 
 DM Sans and Fraunces are bundled from Fontsource. Interface icons use Lucide. The original landscape illustration uses inline SVG.

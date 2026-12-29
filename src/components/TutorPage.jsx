@@ -1,10 +1,26 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { modules, summaries } from '../data/course-content.js';
 import { CitationList, Icon, PageIntro } from './ui.jsx';
 
 const stopWords = new Set(['about','after','also','and','are','can','could','does','from','have','help','into','what','when','where','which','with','would','your','this','that','the','why','how','explain','please','tell','give','some','more','than','then','them','they','their','was','were','will','should','course','lecture','pdf','notes']);
 const aiEndpointEnabled = import.meta.env.VITE_AI_ENDPOINT_ENABLED === 'true';
 const aiApiBaseUrl = (import.meta.env.VITE_AI_API_BASE_URL || '').replace(/\/$/, '');
+// A private study pass is scoped to this tab and excluded from progress backups.
+const passKey='practiceethics:tutor';
+const openingPass=window.location.hash.match(/^#tutor=([a-f0-9]{24})$/)?.[1];
+function readPass(){
+  try{return sessionStorage.getItem(passKey)||''}catch{return ''}
+}
+let currentPass=openingPass||readPass();
+function storePass(value){
+  currentPass=value;
+  try{if(value)sessionStorage.setItem(passKey,value);else sessionStorage.removeItem(passKey)}catch{}
+}
+if(openingPass){
+  storePass(openingPass);
+  window.history.replaceState(null,'',window.location.pathname+window.location.search);
+}
+export const openTutor=!!openingPass;
 const isModelQuestion = (query) => /\b(?:what|which) (?:ai )?model (?:are|is) (?:you|the (?:ai )?tutor) (?:using|running|powered by)\b/i.test(query);
 
 function requestedLecture(query) {
@@ -56,17 +72,26 @@ const prompts = ['How are transparency and explainability different?', 'What mak
 
 export default function TutorPage({ messages, setMessages, input, setInput, isLoading, setIsLoading, mode, setMode, error, setError }) {
   const endRef = useRef(null);
-  useEffect(() => { if (endRef.current) endRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages, isLoading]);
+  const [access,setAccess]=useState(currentPass);
+  const [remaining,setRemaining]=useState(null);
+  const [passError,setPassError]=useState('');
+  const changeAccess=(value)=>{
+    storePass(value);setAccess(value);setMode('ready');setRemaining(null);setError('');setPassError('');
+  };
+  const enabled=aiEndpointEnabled && !!aiApiBaseUrl;
+  const active=enabled && !!access;
+  useEffect(() => { if (endRef.current && messages.length>1) endRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages, isLoading]);
 
   const send = async (preset = '') => {
     const text = (preset || input).trim();
     if (!text || isLoading) return;
+    if (/sk-[a-zA-Z0-9_-]{12,}/.test(text)) {setError('Keep API keys out of chat. This message was not sent.');setInput('');return;}
     const userMessage = { role: 'user', content: text };
     const nextMessages = [...messages, userMessage];
     setMessages(nextMessages);
     setInput('');
     setError('');
-    if (!aiEndpointEnabled) {
+    if (!active) {
       const fallback = localTutorAnswer(text);
       setMessages([...nextMessages, { role: 'assistant', ...fallback, mode: 'local' }]);
       setMode('local');
@@ -76,30 +101,44 @@ export default function TutorPage({ messages, setMessages, input, setInput, isLo
     try {
       const response = await fetch(`${aiApiBaseUrl}/api/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, history: nextMessages.slice(-8).map(({ role, content }) => ({ role, content })) }),
+        headers: { 'Content-Type': 'application/json', 'X-Tutor-Pass':access },
+        body: JSON.stringify({ message: text, history: nextMessages.slice(-4).map(({ role, content }) => ({ role, content })) }),
       });
-      if (!response.ok) throw new Error('The optional AI endpoint is unavailable.');
+      if (response.status===401) changeAccess('');
+      if (!response.ok) throw Object.assign(new Error('Unavailable'), {status:response.status});
       const data = await response.json();
       if (!data.answer) throw new Error('The tutor did not return an answer.');
       setMessages((current) => [...current, { role: 'assistant', content: data.answer, citations: data.citations || [], mode: 'ai' }]);
-      setMode('ai');
-    } catch {
+      setMode(data.ai?'ai':'ready');
+      if(Number.isInteger(data.remaining))setRemaining(data.remaining);
+    } catch (err) {
       const fallback = localTutorAnswer(text);
       setMessages((current) => [...current, { role: 'assistant', ...fallback, mode: 'local' }]);
       setMode('local');
-      setError('AI is unavailable right now. The local course guide is active.');
+      const reason={401:'The tutor pass was not accepted.',413:'Try a shorter question.',429:'The shared $0.99 tutor allowance is used up.',502:'OpenAI could not answer. Check the production key and its billing.',503:'The tutor key or budget store is unavailable.'};
+      setError((reason[err.status]||'The AI tutor is offline.')+' Showing local notes.');
     } finally {
       setIsLoading(false);
     }
   };
 
   return <div className="page-view tutor-view">
-    <PageIntro eyebrow="OPTIONAL STUDY COMPANION" title="Ask the course a question." description="Get a concept explained, find a source page, or reason through a dilemma. Answers start from the ten lecture PDFs, with any extra background clearly labeled." action={<span className={`tutor-mode-badge ${mode === 'ai' ? 'connected' : ''}`}><span className="status-dot" />{mode === 'ai' ? 'AI connected' : 'Local fallback ready'}</span>} />
+    <PageIntro eyebrow="OPTIONAL STUDY COMPANION" title="Ask the course a question." description="Get a concept explained, find a source page, or reason through a dilemma. Answers start from the ten lecture PDFs, with any extra background clearly labeled." action={<span className={`tutor-mode-badge ${mode === 'ai' ? 'connected' : ''}`}><span className="status-dot" />{mode === 'ai' ? 'AI connected' : active ? 'Private tutor' : 'Local guide'}</span>} />
+    {enabled&&<div className="card tutor-access">
+      {active?<div className="row between wrap"><span>Private tutor unlocked · {remaining===null?'$0.99 shared allowance':remaining+' paid requests left'}</span><button className="link" disabled={isLoading} onClick={()=>changeAccess('')}>Lock tutor</button></div>:
+        <form onSubmit={e=>{e.preventDefault();const v=e.currentTarget.elements.pass.value.trim().toLowerCase();
+          if(!/^[0-9a-f]{24}$/.test(v)){setPassError('Use the 24-character tutor pass from your private file.');return;}
+          changeAccess(v);
+        }}>
+        <div className="row wrap"><label htmlFor="tutor-pass">Private AI tutor</label>
+        <input name="pass" id="tutor-pass" type="password" autoComplete="off" placeholder="Tutor pass only" required/>
+        <button className="primary sm" type="submit">Unlock for this tab</button></div>
+        <small>{passError||'Use the pass from your private QR file. Never enter an OpenAI key here. Local notes are always available.'}</small></form>}
+    </div>}
     {error && <div className="tutor-connection-note"><Icon name="info" size={16} />{error}</div>}
     <div className="tutor-layout">
       <section className="chat-panel" aria-label="AI Tutor conversation">
-        <div className="chat-topline"><span className="tutor-avatar"><Icon name="spark" size={18} /></span><div><strong>Course tutor</strong><span>{mode === 'ai' ? 'Grounded in lecture summaries' : 'Local course-guide mode'}</span></div><span className="chat-live-dot" /></div>
+        <div className="chat-topline"><span className="tutor-avatar"><Icon name="spark" size={18} /></span><div><strong>Course tutor</strong><span>{active ? 'OpenAI · Lecture summaries' : 'Local course-guide mode'}</span></div><span className="chat-live-dot" /></div>
         <div className="chat-messages" aria-live="polite">
           {messages.map((message, index) => <div className={`chat-message ${message.role === 'user' ? 'from-user' : 'from-tutor'}`} key={`${index}-${message.role}`}>
             {message.role === 'assistant' && <span className="message-avatar"><Icon name="spark" size={14} /></span>}
@@ -120,7 +159,7 @@ export default function TutorPage({ messages, setMessages, input, setInput, isLo
       <aside className="tutor-aside">
         <div className="tutor-aside-card"><span className="tutor-aside-icon"><Icon name="file" size={18} /></span><div className="eyebrow">SOURCE-FIRST</div><h3>Ten lecture PDFs</h3><p>The course material is the anchor. When extra context helps, the tutor labels it as supplemental background.</p></div>
         <div className="tutor-aside-card tutor-prompt-card"><div className="eyebrow">TRY ASKING</div><div className="suggestion-list">{prompts.map((prompt) => <button key={prompt} onClick={() => send(prompt)} disabled={isLoading}>{prompt}<Icon name="arrow" size={14} /></button>)}</div></div>
-        <div className="tutor-fallback"><Icon name="info" size={15} /><p>AI is used only when you send a tutor question. Replies are kept concise; practice, summaries, and progress do not use API credit. Without the server setup, the tutor searches local summaries instead.</p></div>
+        <div className="tutor-fallback"><Icon name="info" size={15} /><p>When unlocked, your question and recent chat context go to the tutor server and OpenAI. Each paid attempt reserves half a cent, even if a reply fails. Practice and local notes are free.</p></div>
       </aside>
     </div>
   </div>;

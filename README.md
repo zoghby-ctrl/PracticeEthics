@@ -9,7 +9,6 @@ An unofficial, local-first revision app for Ethical and Professional Issues in C
 - **Mock exams** draw multiple choice and true/false questions from selected current lectures. The device clock keeps running through reloads. Answers remain hidden until submission. A blank counts as a miss. The time and length are study choices.
 - **Final Night** includes short cross-lecture drills and ten recall prompts. Turn on Egyptian Arabic tips in Study settings or Lectures. Edit the exam date and optional local start time via the countdown.
 - **Revision pack** prints a summary, selected questions, a separate key or a complete pack. Choose A4 and disable browser headers and footers.
-- **Past paper** preserves the supplied 60 MCQs and 20 true/false items in their original order. The photographed heading says Midterm Exam (Model B). It uses different material and conflicting printed mark totals. Only 46 items with course support are scored. The remaining 34 have unverified handwritten selections, available after submission. The archive has its own history and never feeds course practice or analytics.
 
 ## Progress
 
@@ -36,7 +35,7 @@ The Pages workflow uses `/PracticeEthics/`. Its push trigger remains enabled on 
 
 `src/data/course-content.js` combines the original lecture map with `advanced.js`. Physical PDF pages can differ from the printed slide numbers. `questions.js` links 112 existing items, 275 sheet items, three additional Lecture 4 check items and 30 recall exercises. Sheet 9 Q8 and Q11 test the same feedback loop and share one entry. Seven Lecture 4 knowledge checks are mapped to existing items. Related variants are grouped for mock sampling. Difficulty labels are study aids.
 
-The revised 276-question PDF repeats the ten sheets. Keys were compared by answer text because option order differs in parts of Lecture 8. Lecture 1 p. 11 supports Bentham and Mill for Sheet 1 Q8. Lecture 3 p. 16 supports trade secrets for Sheet 3 Q19. The photographed paper lives separately in `paper.js`.
+The revised 276-question PDF repeats the ten sheets. Keys were compared by answer text because option order differs in parts of Lecture 8. Lecture 1 p. 11 supports Bentham and Mill for Sheet 1 Q8. Lecture 3 p. 16 supports trade secrets for Sheet 3 Q19.
 
 ## Tutor
 

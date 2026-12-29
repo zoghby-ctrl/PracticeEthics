@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState,useRef} from 'react';
-import {LayoutGrid,BookOpen,Layers3,Timer,MoonStar,ChartNoAxesColumn,MessagesSquare,Printer,Archive,Settings2,CloudCheck,CloudOff,Moon,Sun,CalendarClock,Menu,X,GraduationCap,Play,Scale,Music2,Pause,Trophy,Zap} from 'lucide-react';
+import {LayoutGrid,BookOpen,Layers3,Timer,MoonStar,ChartNoAxesColumn,MessagesSquare,Printer,Settings2,CloudCheck,CloudOff,Moon,Sun,CalendarClock,Menu,X,GraduationCap,Play,Scale,Music2,Pause,Trophy,Zap} from 'lucide-react';
 import {loadProgress,saveProgress,metrics,finish,emptyProgress} from './lib/progress.js';
 import {Study,dateDefault,examLabel,makeSession,mixed} from './lib/study.js';
 import track from './late-hours.mp3';
@@ -17,7 +17,7 @@ import {PageFooter} from './components/ui.jsx';
 const nav=[
   ['home','Dashboard',LayoutGrid,'Home'],['lectures','Lectures',BookOpen,'Lectures'],['practice','Question bank',Layers3,'Practice'],
   ['mock','Mock exams',Timer,'Mocks'],['night','Final Night',MoonStar,'Final Night'],
-  ['progress','My progress',ChartNoAxesColumn],['tutor','Course tutor',MessagesSquare],['print','Revision pack',Printer],['archive','Past paper',Archive]
+  ['progress','My progress',ChartNoAxesColumn],['tutor','Course tutor',MessagesSquare],['print','Revision pack',Printer]
 ];
 function Tutor({state}){
   const [[messages,setMessages],[input,setInput],[isLoading,setIsLoading],[mode,setMode],[error,setError]]=state;
@@ -99,7 +99,7 @@ export default function App(){
         </button>
         <nav className="nav" aria-label="Study"><div className="nav-label">Study space</div>{nav.slice(0,5).map(n=>navButton(n))}
         <div className="nav-label">Tools</div>{nav.slice(5,8).map(n=>navButton(n))}
-        <div className="nav-label">Archive</div>{navButton(nav[8])}</nav>
+        </nav>
         <div className="sidebar-bottom"><button onClick={()=>setPrefs(true)}><Settings2 size={19}/>Study settings</button>
         <div className="save-note">{stored?<CloudCheck size={17}/>:<CloudOff size={17}/>}{stored?'Saved on this device':'Storage unavailable'}</div></div>
       </aside>
@@ -115,7 +115,7 @@ export default function App(){
       <div className="enter" key={page}>
         {page==='home'&&<HomePage/>}
         {page==='lectures'&&<SummariesPage/>}
-        {['practice','mock','archive'].includes(page)&&<SessionSetup mode={page}/>}
+        {['practice','mock'].includes(page)&&<SessionSetup mode={page}/>}
         {page==='night'&&<FinalNight/>}
         {page==='print'&&<RevisionPack/>}
         {page==='progress'&&<ProgressPage/>}
@@ -126,7 +126,7 @@ export default function App(){
       {!focus&&<PageFooter/>}
     </main>
     {scoreInfo&&<Dialog title="Your score & XP" close={()=>setScoreInfo(false)}>
-      <p>You've answered <b>{stats.right} of {stats.attempts}</b> correctly across practice and mock exams. The past paper is scored separately.</p>
+      <p>You've answered <b>{stats.right} of {stats.attempts}</b> correctly across practice and mock exams.</p>
       <p>Earn <b>10 XP</b> the first time you get a question right. Answer it correctly twice in a row for another <b>5 XP</b> once per question.</p>
       <p>Every 200 XP earns a level. You have {stats.xp} XP and need {200-stats.xp%200} more for level {stats.level+1}.</p>
       <button className="primary" onClick={()=>{setScoreInfo(false);go('progress')}}>View my progress</button>

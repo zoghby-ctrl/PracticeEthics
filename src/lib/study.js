@@ -1,5 +1,5 @@
 import {createContext,useContext} from 'react';
-import {questions,questionsById,coursePool,pastPaper} from '../data/questions.js';
+import {questions,questionsById,coursePool} from '../data/questions.js';
 import {makeShuffled} from '../components/ui.jsx';
 export const Study = createContext(null);
 export const useStudy=()=>useContext(Study);
@@ -11,13 +11,12 @@ export function mixed(stats) {
   function rank(q){ return stats.missed.includes(q.id)?-1:stats.latest.has(q.id)?1+(stats.run.get(q.id)||0):0; }
 }
 export function makeSession(pool,topicName,{kind='practice',minutes=0,shuffle=true,choices=true,count=pool.length}={}){
-  const past=kind==='paper';
-  const candidates=past?pastPaper:shuffle?makeShuffled(pool):pool;
+  const candidates=shuffle?makeShuffled(pool):pool;
   const selected=kind==='mock'?uniqueVariants(candidates):candidates;
   return {kind,topicName,index:0,values:{},answers:{},flags:[],deadline:minutes?Date.now()+minutes*60000:null,
     items:selected.slice(0,count).map(q=>{
       const order=q.choices.map(c=>c.id);
-      return {questionId:q.id,choiceOrder:!past&&choices&&q.type==='mcq'?makeShuffled(order):order};
+      return {questionId:q.id,choiceOrder:choices&&q.type==='mcq'?makeShuffled(order):order};
     })};
 }
 export const fromIDs=ids=>ids.map(id=>questionsById[id]).filter(Boolean);

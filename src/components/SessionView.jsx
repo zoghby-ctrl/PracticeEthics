@@ -27,17 +27,17 @@ export function Feedback({q,a,review=false}){
     <div className="row">{a.correct?<CheckCircle2 size={20}/>:q.unverified?<BookOpen size={20}/>:<CircleX size={20}/>}
       <h3>{q.unverified?'Unverified · excluded from score':!a.selectedChoiceId?'Unanswered':isText?a.correct?'Self-check · got it':'Self-check · revisit':a.correct?'Correct':'Incorrect'}</h3></div>
     {(review||!a.correct)&&<p className="given">Your answer <b>{selected?.text||a.selectedChoiceId||'Blank'}</b></p>}
-    {q.unverified?<p>The handwritten selection was <b>{q.mark}</b>. This is not a verified answer.</p>:!isText&&<strong>{answerText(q)}</strong>}
+    {!isText&&<strong>{answerText(q)}</strong>}
     <p>{q.explanation}</p>
     {!a.correct&&selected&&contrast(q,selected)&&<p><b>{selected.text}</b> — {contrast(q,selected)}</p>}
     {!!alternatives.filter(c=>c.id!==a.selectedChoiceId).length&&<details><summary>Compare other choices</summary>{alternatives.filter(c=>c.id!==a.selectedChoiceId).map(c=><p key={c.id}><b>{c.text}</b> — {contrast(q,c)}</p>)}</details>}
-    <Refs q={q}/>{q.group!=='paper'&&<Arabic n={q.n}/>}
+    <Refs q={q}/>{<Arabic n={q.n}/>}
   </section>
 }
 export default function SessionView({themeButton,musicButton}){
   const {p,patch,submit,go,stats}=useStudy(),s=p.active;
   const item=s.items[s.index],q=questionsById[item.questionId],a=s.answers[q.id],value=s.values[q.id]||'';
-  const exam=s.kind!=='practice',archive=s.kind==='paper',last=s.index===s.items.length-1,isText=written(q);
+  const exam=s.kind!=='practice',last=s.index===s.items.length-1,isText=written(q);
   const [show,setShow]=useState(false), [dialog,setDialog]=useState(''), [time,setTime]=useState(Date.now);
   const expired=s.deadline&&time>=s.deadline;
   const actions=useRef({});actions.current.submit=submit;
@@ -94,7 +94,7 @@ export default function SessionView({themeButton,musicButton}){
     <div className="row between session-line"><b>Question {s.index+1} of {s.items.length}</b>{exam?<span>{done} answered</span>:<span className="live-score" aria-live="polite">{Object.values(s.answers).filter(a=>a.correct).length}/{done} correct · <b>{stats.xp} XP</b></span>}</div>
     <ProgressBar value={100*done/s.items.length} label="Answered"/>
     <section className="card pad question" key={q.id}>
-      <div className="row between"><div className="row wrap"><span className="tag mint">{archive?(q.number<=60?'Section 1':'Section 2'):'Lecture '+q.n}</span>
+      <div className="row between"><div className="row wrap"><span className="tag mint">{'Lecture '+q.n}</span>
         <small>{types[q.type]}{!exam?' · '+q.difficulty:''}</small></div>
         {exam?<button className={'icon-btn '+(flag?'is-marked':'')} onClick={saveFlag} aria-label="Flag for review" aria-pressed={flag}><Flag size={19} fill={flag?'currentColor':'none'}/></button>:<Mark q={q}/>}</div>
       <h2>{q.prompt}</h2>
@@ -120,7 +120,7 @@ export default function SessionView({themeButton,musicButton}){
     <div className="keyboard-help">A–D or 1–4 to select · Enter to {exam?'continue':'check or continue'} · Arrow keys to navigate</div>
     {dialog&&<Dialog title={dialog==='exit'?'Discard this exam?':'Submit exam?'} close={()=>setDialog('')}>
       <p>{dialog==='exit'?'This removes the unfinished exam without adding a score.':done+' of '+s.items.length+' answered. '+s.flags.length+' flagged. Any unanswered graded questions will score zero.'}</p>
-      <div className="row end"><button className="secondary" onClick={()=>setDialog('')}>Keep working</button><button className="primary" onClick={()=>{if(dialog==='exit'){patch({active:null});go(archive?'archive':'mock')}else submit()}}>{dialog==='exit'?'Discard exam':'Submit now'}</button></div>
+      <div className="row end"><button className="secondary" onClick={()=>setDialog('')}>Keep working</button><button className="primary" onClick={()=>{if(dialog==='exit'){patch({active:null});go('mock')}else submit()}}>{dialog==='exit'?'Discard exam':'Submit now'}</button></div>
     </Dialog>}
   </div>
 }

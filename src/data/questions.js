@@ -5,11 +5,10 @@ import { lecture4Questions } from './lecture4.js';
 import { lecture5Questions } from './lecture5.js';
 import { modules, topicFor, topicById } from './course-content.js';
 import { sheets } from './sheets.js';
-import { paper } from './paper.js';
 import { recall } from './recall.js';
 
 export const types = {mcq:'Multiple choice',tf:'True / False',short:'Short answer',case:'Scenario'};
-export const sources = {lecture:'Lecture practice',sheet:'Course sheets',check:'Lecture 4 check',recall:'Recall & cases',paper:'Archived paper'};
+export const sources = {lecture:'Lecture practice',sheet:'Course sheets',check:'Lecture 4 check',recall:'Recall & cases'};
 const old = [...lecture1Questions,...lecture2Questions,...lecture3Questions,...lecture4Questions,...lecture5Questions];
 const checkRefs = { 'l4-04':1,'l4-03':2,'l4-10':3,'l4-20':4,'l4-23':5,'l4-24':6,'l4-21':8 };
 const checkLabel = i => 'Lecture 4 check · Q'+i+' · PDF p. '+(i<=5?23:24);
@@ -49,12 +48,7 @@ const pairs = {
 const variants = {'s10-3':'s1-9','s3-2':'s1-9','s10-2':'s1-7','s10-5':'s8-16','s9-5':'s8-16','s9-16':'l4-11','s9-18':'l4-13','s9-20':'l4-22','check-10':'s4-6','check-9':'s4-14'};
 for (const [n,relations] of Object.entries(pairs)) for(const [i,j] of Object.entries(relations)) variants['s'+n+'-'+i]='l'+n+'-'+String(j).padStart(2,'0');
 export const questions=[...sheetQuestions,...lecture,...checks,...applied].map(q=>({...q,family:variants[q.id]||q.id}));
-export const pastPaper=paper.map(([n,page,q,opts,a,verified,why],index)=>{
-  const i=index+1;
-  const item=create('past-'+i,n,page,q,opts,a,why,'paper',i<=60?'mcq':'tf',difficulty(q,q.length),'Model B · Q'+i);
-  return {...item,number:i,unverified:!verified,mark:!verified?item.choices[a].text:null,correctChoiceId:verified?item.correctChoiceId:null};
-});
-export const questionsById = Object.fromEntries([...questions,...pastPaper].map(q=>[q.id,q]));
+export const questionsById = Object.fromEntries(questions.map(q=>[q.id,q]));
 export const answerText=q=>q.unverified?'Unverified':q.choices.find(c=>c.id===q.correctChoiceId)?.text||q.explanation;
 export const citation=q=>[q.ref,(q.unverified?'Related reading · ':'')+'Lecture '+q.n+' · PDF p. '+q.source.page].filter(Boolean).join('  /  ');
 export const written=q=>q.type==='case'||q.type==='short';

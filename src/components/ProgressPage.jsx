@@ -36,7 +36,7 @@ export default function ProgressPage(){
           <div className="record-grid">{[[stats.attempts,'Attempts'],[p.read.length+'/10','Lectures read'],[stats.missed.length,'To retry'],[p.bookmarks.length,'Saved']].map(([v,name])=><div key={name}><strong>{v}</strong><small>{name}</small></div>)}</div>
           <div className="row wrap"><button className="primary sm" disabled={!stats.missed.length} onClick={()=>start(fromIDs(stats.missed),'Review mistakes')}><RotateCcw size={15}/>Retry mistakes</button>
             <button className="secondary sm" onClick={()=>go('practice',{status:'saved'})}><Bookmark size={16}/>Bookmarks</button></div>
-          <p className="small">Answered counts distinct questions. Accuracy uses all checked attempts. Two correct answers in a row master a question. A miss resets its streak. Lecture bars show coverage, and focus areas use your last answer on each question. Self-checks count. The archived paper is separate.</p>
+          <p className="small">Answered counts distinct questions. Accuracy uses all checked attempts. Two correct answers in a row master a question. A miss resets its streak. Lecture bars show coverage, and focus areas use your last answer on each question. Self-checks count.</p>
         </section>
         <section className="card pad"><BlockTitle title="Lecture coverage"/><LectureRows all/></section>
       </div>

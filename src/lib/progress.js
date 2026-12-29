@@ -1,16 +1,16 @@
-import {questions,questionsById, pastPaper, written} from '../data/questions.js';
+import {questions,questionsById, written} from '../data/questions.js';
 import {summaries,modules} from '../data/course-content.js';
 
 const STORAGE_KEY = 'ethics-revision-progress-v1';
-const isCurrent = id=>Object.hasOwn(questionsById,id) && questionsById[id].group!=='paper';
+const isCurrent = id=>Object.hasOwn(questionsById,id);
 const unique = ids=>[...new Set(ids)];
 export function emptyProgress() {
-  return {version:2,attempts:[],sessions:[],paperHistory:[],bookmarks:[],read:[],checked:[],settings:{},active:null};
+  return {version:2,attempts:[],sessions:[],bookmarks:[],read:[],checked:[],settings:{},active:null};
 }
 const validDate = d=>typeof d==='string' && Number.isFinite(Date.parse(d));
-const validRecord = (s,past) => s && typeof s.id==='string' && typeof s.kind==='string' && typeof s.topicName==='string' &&
+const validRecord = s => s && typeof s.id==='string' && typeof s.kind==='string' && typeof s.topicName==='string' &&
   validDate(s.completedAt) && Number.isInteger(s.total) && Number.isInteger(s.score) && s.score>=0 && s.total>=s.score &&
-  Array.isArray(s.questionIds) && s.questionIds.every(id=>past ? pastPaper.some(q=>q.id===id) : isCurrent(id)) &&
+  Array.isArray(s.questionIds) && s.questionIds.every(isCurrent) &&
   (!s.answers || s.questionIds.every(id=>{
     const a=s.answers[id];
     return !a || (typeof a.selectedChoiceId==='string' && (typeof a.correct==='boolean'||a.correct===null));
@@ -18,9 +18,11 @@ const validRecord = (s,past) => s && typeof s.id==='string' && typeof s.kind==='
 export function normalize(raw) {
   if (!raw || !Array.isArray(raw.attempts) || !Array.isArray(raw.sessions) ||
     !raw.attempts.every(a=>a && isCurrent(a.questionId) && typeof a.correct==='boolean' && validDate(a.at)) ||
-    !raw.sessions.every(s=>validRecord(s,false)) || !(raw.paperHistory??[]).every(s=>validRecord(s,true)))
+    !raw.sessions.every(validRecord))
     throw Error('This file does not contain compatible PracticeEthics progress.');
   const p={...emptyProgress(),...raw,version:2};
+  delete p.paperHistory;
+  if(p.active?.kind==='paper')p.active=null;
   p.bookmarks=unique(p.bookmarks.filter(isCurrent));
   p.read=unique(p.read.filter(id=>modules.some(m=>m.id===id)));
   p.checked=unique(p.checked.filter(id=>Number.isInteger(id)&&id>0&&id<=10));
@@ -29,10 +31,9 @@ export function normalize(raw) {
   if(!['light','dark'].includes(p.settings.theme)) delete p.settings.theme;
   const s=p.active;
   if(s && (!Array.isArray(s.items) || !s.items[s.index] || !Number.isInteger(s.index) ||
-    !['practice','mock','paper'].includes(s.kind) || typeof s.topicName!=='string' || !s.answers || !s.values ||
+    !['practice','mock'].includes(s.kind) || typeof s.topicName!=='string' || !s.answers || !s.values ||
     !Array.isArray(s.flags) || (s.deadline!==null&&!Number.isFinite(s.deadline)) ||
     !s.items.every(({questionId:id,choiceOrder})=>Object.hasOwn(questionsById,id) &&
-      (s.kind==='paper')===(questionsById[id].group==='paper') &&
       Array.isArray(choiceOrder) && choiceOrder.length===questionsById[id].choices.length &&
       choiceOrder.every(c=>questionsById[id].choices.some(x=>x.id===c)) &&
       typeof (s.values[id]??'')==='string' && (!s.answers[id]||typeof s.answers[id].correct==='boolean'))))
@@ -42,7 +43,10 @@ export function normalize(raw) {
 export function loadProgress() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    return {progress:raw?normalize(JSON.parse(raw)):emptyProgress(),persistent:true};
+    const saved=raw?JSON.parse(raw):null;
+    const progress=saved?normalize(saved):emptyProgress();
+    if(saved?.paperHistory || saved?.active?.kind==='paper')saveProgress(progress);
+    return {progress,persistent:true};
   } catch { return {progress:emptyProgress(),persistent:false}; }
 }
 export function saveProgress(progress) {
@@ -55,7 +59,7 @@ export function recordAttempt(progress, attempt) {
   return { ...progress, attempts: [...progress.attempts, attempt] };
 }
 export function recordSession(progress, session) {
-  const key=session.kind==='paper'?'paperHistory':'sessions';
+  const key='sessions';
   return {...progress,[key]:[session,...progress[key]].slice(0,60),active:null};
 }
 export const toggle=(arr,id)=>arr.includes(id)?arr.filter(v=>v!==id):[...arr,id];
@@ -98,14 +102,14 @@ export function answerFor(q,value,mark) {
   return {questionId:q.id,topicId:q.topic,selectedChoiceId:value||'',correct,at:new Date().toISOString()};
 }
 export function finish(p,s){
-  const exam=s.kind!=='practice', past=s.kind==='paper', answers={...s.answers};
+  const exam=s.kind!=='practice', answers={...s.answers};
   let progress=p;
   const ids=s.items.map(x=>x.questionId);
   for(const id of ids){
     const q=questionsById[id];
     if(!exam && answers[id]) continue;
     answers[id]=answerFor(q,s.values[id]);
-    if(!past) progress=recordAttempt(progress,answers[id]);
+    progress=recordAttempt(progress,answers[id]);
   }
   const graded=ids.filter(id=>!questionsById[id].unverified);
   const record={id:'session-'+Date.now(),kind:s.kind,topicName:s.topicName,questionIds:ids,answers,

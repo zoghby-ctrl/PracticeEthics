@@ -3,8 +3,8 @@ import { formatSource, summaries } from '../src/data/course-content.js';
 const stopWords = new Set(['about','after','also','and','are','can','could','does','from','have','help','into','what','when','where','which','with','would','your','this','that','the','why','how','explain','please','tell','give','some','more','than','then','them','they','their','was','were','will','should','course','lecture','pdf','notes','five','four','three','two','one','first','second','third','fourth','fifth']);
 
 function requestedLectureNumber(query) {
-  const numberWords = { one: 1, two: 2, three: 3, four: 4, five: 5, first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
-  const match = query.match(/\b(?:lecture|module|lec)\s*(?:number\s*)?(1|2|3|4|5|one|two|three|four|five|first|second|third|fourth|fifth)\b/i);
+  const numberWords = { one: 1, two: 2, three: 3, four: 4, five: 5, first: 1, second: 2, third: 3, fourth: 4, fifth: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 };
+  const match = query.match(/\b(?:lecture|module|lec)\s*(?:number\s*)?(10|[1-9]|six|seven|eight|nine|ten|sixth|seventh|eighth|ninth|tenth|one|two|three|four|five|first|second|third|fourth|fifth)\b/i);
   if (!match) return null;
   const value = match[1].toLowerCase();
   return Number(value) || numberWords[value] || null;

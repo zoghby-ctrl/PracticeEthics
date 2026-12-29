@@ -1,44 +1,55 @@
-import { modules, summaries } from '../data/course-content.js';
-import { questions } from '../data/questions.js';
-import { CitationList, Icon, PageIntro } from './ui.jsx';
-
-export default function SummariesPage({ selectedModule, setSelectedModule, search, setSearch, openSummary, setOpenSummary, onPractice }) {
-  const filtered = summaries.filter((item) => {
-    const moduleMatch = selectedModule === 'all' || item.moduleId === selectedModule;
-    const needle = search.trim().toLowerCase();
-    const searchMatch = !needle || `${item.title} ${item.summary} ${item.sources.map((source) => source.section).join(' ')}`.toLowerCase().includes(needle);
-    return moduleMatch && searchMatch;
-  });
-  return <div className="page-view">
-    <PageIntro eyebrow="COURSE NOTES" title="Summaries, by topic." description="Short, source-faithful refreshers for the ideas you’ll meet in practice. Open any topic to revisit its key points and page references." />
-    <div className="summary-toolbar">
-      <label className="search-field" htmlFor="summary-search"><Icon name="search" size={18} /><input id="summary-search" type="search" placeholder="Find a concept or section…" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-      <div className="module-filter" role="group" aria-label="Filter summaries by lecture">
-        <button className={selectedModule === 'all' ? 'selected' : ''} onClick={() => setSelectedModule('all')}>All lectures</button>
-        {modules.map((module) => <button className={selectedModule === module.id ? 'selected' : ''} key={module.id} onClick={() => setSelectedModule(module.id)}>L{Number(module.number)} <span>{module.shortTitle}</span></button>)}
+import {useState} from 'react';
+import {Search,ArrowRight,BookOpen,ChevronRight,Check,Play,Languages} from 'lucide-react';
+import {modules,summaries,topicById} from '../data/course-content.js';
+import {questions} from '../data/questions.js';
+import {recall} from '../data/recall.js';
+import {useStudy} from '../lib/study.js';
+import {toggle} from '../lib/progress.js';
+import {Head,Source,Tile,tones,icons,Arabic,Done} from './Shared.jsx';
+export function TipSwitch(){
+  const {setting,p}=useStudy();
+  return <button className={'secondary sm '+(p.settings.arabic?'active':'')} aria-pressed={!!p.settings.arabic} onClick={()=>setting({arabic:!p.settings.arabic})}><Languages size={17}/> بالمصري</button>;
+}
+export default function SummariesPage(){
+  const {p,patch,lecture:n,setLecture,start,go}=useStudy(), r=recall[n-1],m=modules[n-1];
+  const [search,setSearch]=useState('');
+  const text=search.toLowerCase().trim();
+  const hits=summaries.filter(t=>(t.title+' '+t.summary+' '+modules.find(x=>x.id===t.moduleId).title).toLowerCase().includes(text));
+  const choose=number=>{setLecture(number);setSearch('');window.scrollTo(0,0)};
+  const pool=questions.filter(q=>q.moduleId===m.id);
+  const read=p.read.includes(m.id);
+  return <>
+    <Head title="Lectures" sub={p.read.length+' of 10 read · '+summaries.length+' topics'}><TipSwitch/></Head>
+    <div className="explorer">
+      <aside className="card lesson-nav">
+        <label className="search"><Search size={17}/><input type="search" value={search} aria-label="Search notes" placeholder="Search notes" onChange={e=>setSearch(e.target.value)}/></label>
+        <nav aria-label="Lectures">{modules.map((x,i)=><button key={x.id} className={m.id===x.id&&!text?'active':''} onClick={()=>choose(i+1)}>
+          <span>{x.number}</span>{x.shortTitle}{p.read.includes(x.id)&&<Check size={15}/>}
+        </button>)}</nav>
+        <select className="mobile-only" aria-label="Choose lecture" value={n} onChange={e=>choose(+e.target.value)}>{modules.map((x,i)=><option key={x.id} value={i+1}>{x.number} · {x.shortTitle}</option>)}</select>
+      </aside>
+      <div className="flow">
+        {!text?<article className="card pad lesson" key={n}>
+          <div className="row between"><span className="eyebrow">Lecture {m.number}</span><button className="link" onClick={()=>patch({read:toggle(p.read,m.id)})}><Done done={read}/>{read?'Read':'Mark as read'}</button></div>
+          <h2>{m.title}</h2>
+          <div className="key-take"><strong>{r.title}</strong><p>{r.answer}</p><Source n={n} page={r.page}/><Arabic n={n}/></div>
+          {m.topics.map(id=><Topic key={id} t={topicById[id]}/>)}
+          <section className="case-block"><div className="eyebrow">Apply it</div><h3>{r.scenario}</h3><details><summary>Read the worked example</summary><p>{r.solution}</p><Source n={n} page={r.casePage}/></details></section>
+          <div className="misconception"><b>True or false?</b><p>{r.statement}</p><details><summary>Check the reasoning</summary><p><b>{r.truth?'True. ':'False. '}</b>{r.reason}</p><Source n={n} page={r.tfPage}/></details></div>
+          <div className="row between wrap">
+            <button className="primary" onClick={()=>start(pool,m.shortTitle,{count:10})}>Practice this lecture <ArrowRight size={17}/></button>
+            <button className="link" onClick={()=>{if(!read)patch({read:[...p.read,m.id]});if(n<10)choose(n+1);else go('night')}}>{n<10?'Read & next':'Finish & review'}<ChevronRight size={17}/></button>
+          </div>
+        </article>:<section className="card pad lesson"><h2>{hits.length} matching topics</h2>{!hits.length&&<p>Try a term like consent, oversight or audit.</p>}{hits.map(t=><div key={t.id}><button className="link" onClick={()=>choose(Number(t.moduleId.split('-')[1]))}>Open Lecture {t.moduleId.split('-')[1]}<ChevronRight size={15}/></button><Topic t={t}/></div>)}</section>}
       </div>
     </div>
-    <div className="summary-count-row"><span>{filtered.length} topic summaries</span><span>Source references use physical PDF page numbers</span></div>
-    <div className="summary-grid">
-      {filtered.map((item) => {
-        const module = modules.find((candidate) => candidate.id === item.moduleId);
-        const count = questions.filter((question) => question.topic === item.id).length;
-        const expanded = openSummary === item.id;
-        return <article className={`summary-card ${expanded ? 'expanded' : ''}`} key={item.id}>
-          <button className="summary-card-head" aria-expanded={expanded} aria-controls={`summary-${item.id}`} onClick={() => setOpenSummary(expanded ? '' : item.id)}>
-            <div className="summary-card-meta"><span className="module-chip">LECTURE {module.number}</span><span>{count} practice questions</span></div>
-            <div className="summary-title-row"><h2>{item.title}</h2><span className={`expand-mark ${expanded ? 'open' : ''}`}>+</span></div>
-            <p className="summary-preview">{item.summary.slice(0, 155)}{item.summary.length > 155 ? '…' : ''}</p>
-          </button>
-          {expanded && <div className="summary-body" id={`summary-${item.id}`}>
-            <p>{item.summary}</p>
-            <div className="summary-source-title"><Icon name="file" size={15} /> REFERENCED IN</div>
-            <CitationList sources={item.sources} compact />
-            <button className="button button-outline button-small" onClick={() => onPractice(item.id)}>Practice this topic <Icon name="arrow" size={15} /></button>
-          </div>}
-        </article>;
-      })}
-      {!filtered.length && <div className="empty-state"><Icon name="search" size={22} /><h3>No topics found</h3><p>Try another term or choose a different lecture.</p><button className="text-link" onClick={() => { setSearch(''); setSelectedModule('all'); }}>Clear filters</button></div>}
-    </div>
-  </div>;
+  </>
+}
+function Topic({t}){
+  const {go}=useStudy();
+  const pages=t.sources.map(x=>x.page);
+  const n=Number(t.moduleId.split('-')[1]);
+  return <section className="topic"><h3>{t.title}</h3><p>{t.summary}</p>
+    <div className="row between wrap"><Source n={n} page={pages[0]} label={'L'+n+' · PDF pp. '+pages.join(', ')}/><button className="link" onClick={()=>go('practice',{lecture:t.moduleId,topic:t.id})}>Practice topic <ArrowRight size={15}/></button></div>
+  </section>
 }

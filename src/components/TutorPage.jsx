@@ -8,8 +8,8 @@ const aiApiBaseUrl = (import.meta.env.VITE_AI_API_BASE_URL || '').replace(/\/$/,
 const isModelQuestion = (query) => /\b(?:what|which) (?:ai )?model (?:are|is) (?:you|the (?:ai )?tutor) (?:using|running|powered by)\b/i.test(query);
 
 function requestedLecture(query) {
-  const words = { one: 1, two: 2, three: 3, four: 4, five: 5, first: 1, second: 2, third: 3, fourth: 4, fifth: 5 };
-  const match = query.match(/\b(?:lecture|module|lec)\s*(?:number\s*)?(1|2|3|4|5|one|two|three|four|five|first|second|third|fourth|fifth)\b/i);
+  const words = { one: 1, two: 2, three: 3, four: 4, five: 5, first: 1, second: 2, third: 3, fourth: 4, fifth: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10 };
+  const match = query.match(/\b(?:lecture|module|lec)\s*(?:number\s*)?(10|[1-9]|six|seven|eight|nine|ten|sixth|seventh|eighth|ninth|tenth|one|two|three|four|five|first|second|third|fourth|fifth)\b/i);
   if (!match) return null;
   const value = match[1].toLowerCase();
   return Number(value) || words[value] || null;
@@ -95,7 +95,7 @@ export default function TutorPage({ messages, setMessages, input, setInput, isLo
   };
 
   return <div className="page-view tutor-view">
-    <PageIntro eyebrow="OPTIONAL STUDY COMPANION" title="Ask the course a question." description="Get a concept explained, find a source page, or reason through a dilemma. Answers start from the five lecture PDFs, with any extra background clearly labeled." action={<span className={`tutor-mode-badge ${mode === 'ai' ? 'connected' : ''}`}><span className="status-dot" />{mode === 'ai' ? 'AI connected' : 'Local fallback ready'}</span>} />
+    <PageIntro eyebrow="OPTIONAL STUDY COMPANION" title="Ask the course a question." description="Get a concept explained, find a source page, or reason through a dilemma. Answers start from the ten lecture PDFs, with any extra background clearly labeled." action={<span className={`tutor-mode-badge ${mode === 'ai' ? 'connected' : ''}`}><span className="status-dot" />{mode === 'ai' ? 'AI connected' : 'Local fallback ready'}</span>} />
     {error && <div className="tutor-connection-note"><Icon name="info" size={16} />{error}</div>}
     <div className="tutor-layout">
       <section className="chat-panel" aria-label="AI Tutor conversation">
@@ -118,7 +118,7 @@ export default function TutorPage({ messages, setMessages, input, setInput, isLo
         <div className="chat-compose-foot"><span>Enter to send · Shift + Enter for a new line</span><span>Check important details against the cited PDF.</span></div>
       </section>
       <aside className="tutor-aside">
-        <div className="tutor-aside-card"><span className="tutor-aside-icon"><Icon name="file" size={18} /></span><div className="eyebrow">SOURCE-FIRST</div><h3>Five lecture PDFs</h3><p>The course material is the anchor. When extra context helps, the tutor labels it as supplemental background.</p></div>
+        <div className="tutor-aside-card"><span className="tutor-aside-icon"><Icon name="file" size={18} /></span><div className="eyebrow">SOURCE-FIRST</div><h3>Ten lecture PDFs</h3><p>The course material is the anchor. When extra context helps, the tutor labels it as supplemental background.</p></div>
         <div className="tutor-aside-card tutor-prompt-card"><div className="eyebrow">TRY ASKING</div><div className="suggestion-list">{prompts.map((prompt) => <button key={prompt} onClick={() => send(prompt)} disabled={isLoading}>{prompt}<Icon name="arrow" size={14} /></button>)}</div></div>
         <div className="tutor-fallback"><Icon name="info" size={15} /><p>AI is used only when you send a tutor question. Replies are kept concise; practice, summaries, and progress do not use API credit. Without the server setup, the tutor searches local summaries instead.</p></div>
       </aside>

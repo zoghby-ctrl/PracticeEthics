@@ -1,66 +1,45 @@
-# Ethics, in Practice
+# PracticeEthics 2.0 · ECU HU2100
 
-A responsive revision app for the five lectures in **Ethical and Professional Issues in Computing**. It is built with React and Vite. Core studying works without an account, API key, or network connection after the page loads.
+An unofficial, local-first revision app for Ethical and Professional Issues in Computing. The supplied portable HTML opens directly in a browser and includes the ten lecture PDFs for personal study. Select a lecture citation in that copy to open the referenced PDF. A viewer may require entering the page number manually. Keep the portable copy private.
 
-## Included
+## Start studying
 
-- Five lecture modules and 18 topic summaries, each with lecture PDF page citations.
-- 112 original multiple-choice questions grounded in the supplied PDFs. Every question includes four choices, its correct answer, explanations, difficulty, topic, and source page. No supplemental questions are mixed into the bank.
-- Topic or whole-course practice, configurable quizzes, shuffled questions and choices, immediate submitted-answer feedback, scores, missed-question review, and retry.
-- Progress and quiz history stored in the current browser's local storage. The public app can be opened on any device; progress is saved separately on each device and browser.
-- An offline course-guide fallback for the AI Tutor, with citations from the lecture summaries.
-- An optional server-side OpenAI Responses API tutor. The API key is read only by `/api/chat.js` and is never bundled into browser code.
+- **Start practice** selects one question per lecture. Missed answers move to the front of the next review. The dashboard recommends mistakes when available.
+- **Question bank** supports search, filters, bookmarks and configurable question and answer order. Use A–D or 1–4 to select, Enter to check or advance and the arrows to navigate. Pause keeps your place. Compare written responses with the model and self-assess.
+- **Mock exams** draw multiple choice and true/false questions from selected current lectures. The device clock keeps running through reloads. Answers remain hidden until submission. A blank counts as a miss. The time and length are study choices.
+- **Final Night** includes short cross-lecture drills and ten recall prompts. Turn on Egyptian Arabic tips in Study settings or Lectures. Edit the exam date and optional local start time via the countdown.
+- **Revision pack** prints a summary, selected questions, a separate key or a complete pack. Choose A4 and disable browser headers and footers.
+- **Past paper** preserves the supplied 60 MCQs and 20 true/false items in their original order. The photographed heading says Midterm Exam (Model B). It uses different material and conflicting printed mark totals. Only 46 items with course support are scored. The remaining 34 have unverified handwritten selections, available after submission. The archive has its own history and never feeds course practice or analytics.
 
-## Run locally
+## Progress
 
-Requires Node.js 20.19 or newer (or 22.12 or newer).
+The existing localStorage key `ethics-revision-progress-v1` and all original question IDs are preserved. Coverage counts distinct checked questions. Accuracy uses all checked attempts. A question is mastered after two consecutive correct answers on it. A miss resets the streak. Self-graded responses count. Focus areas use the most recent answer for each attempted question.
 
-```bash
-npm install
-npm run dev
+Data stays with the current browser and origin. The standalone file, a local server and GitHub Pages have separate storage. Export a JSON backup from **My progress** or **Study settings** before switching devices, browsers or file locations. Restore replaces local data after confirmation. Browser storage for file URLs or private browsing can vary.
+
+## Develop and build
+
+Use Node.js 22.12+ and run the following from this folder.
+
+```powershell
+npm.cmd ci
+npm.cmd run dev
 ```
 
-## Publish on GitHub Pages
+For a production preview, run `npm.cmd run build` and `npm.cmd run preview`. The postbuild script creates an offline service worker for localhost or HTTPS. Allow the initial load to complete online. The repository has no separate lint or typecheck scripts.
 
-The workflow at `.github/workflows/pages.yml` builds and publishes the site whenever changes are pushed to `main`.
+To create a standalone file after building, run `npm.cmd run portable -- ../PracticeEthics-2.0.html`. An optional second argument names the directory containing the ten original lecture PDFs. The portable script embeds these only when requested. Standard web builds include citations without the private PDF files.
 
-1. Push this project to `zoghby-ctrl/Practice` on the `main` branch.
-2. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions** if it is not already selected.
-3. Open **Actions** and wait for the **Deploy to GitHub Pages** workflow to finish.
+The Pages workflow uses `/PracticeEthics/`. Its push trigger remains enabled on main. No deployment is needed for local study.
 
-The site URL will be **https://zoghby-ctrl.github.io/Practice/**. You can open that link on phones, tablets, and computers. This static deployment uses the local tutor fallback; GitHub Pages cannot run the server function itself.
+## Content
 
-## Optional GPT-6 Luna tutor
+`src/data/course-content.js` combines the original lecture map with `advanced.js`. Physical PDF pages can differ from the printed slide numbers. `questions.js` links 112 existing items, 275 sheet items, three additional Lecture 4 check items and 30 recall exercises. Sheet 9 Q8 and Q11 test the same feedback loop and share one entry. Seven Lecture 4 knowledge checks are mapped to existing items. Related variants are grouped for mock sampling. Difficulty labels are study aids.
 
-To connect the public GitHub Pages site to the tutor, deploy this project to Vercel as well. The Vercel deployment hosts `/api/chat.js`; GitHub Pages continues to host the website.
+The revised 276-question PDF repeats the ten sheets. Keys were compared by answer text because option order differs in parts of Lecture 8. Lecture 1 p. 11 supports Bentham and Mill for Sheet 1 Q8. Lecture 3 p. 16 supports trade secrets for Sheet 3 Q19. The photographed paper lives separately in `paper.js`.
 
-In Vercel Project Settings → Environment Variables, add:
+## Tutor
 
-```env
-OPENAI_API_KEY=your_server_side_key
-OPENAI_MODEL=gpt-6-luna
-ALLOWED_ORIGIN=https://zoghby-ctrl.github.io
-```
+The course guide searches all ten lectures locally. The existing optional server-side tutor in `api/chat.js` retains `OPENAI_API_KEY`, `OPENAI_MODEL`, and `ALLOWED_ORIGIN` on the server. Frontend opt-in uses `VITE_AI_ENDPOINT_ENABLED=true` and `VITE_AI_API_BASE_URL` for the endpoint origin. Keep keys server-side. Static hosting alone uses the local guide.
 
-Then redeploy the Vercel project. In GitHub, open **Settings → Secrets and variables → Actions → Variables** and add:
-
-```text
-VITE_AI_ENDPOINT_ENABLED=true
-VITE_AI_API_BASE_URL=https://your-vercel-project.vercel.app
-```
-
-The Vercel URL should be the origin only, without a trailing slash. Push a commit or rerun the Pages workflow so it rebuilds with these variables. Keep `OPENAI_API_KEY` only in Vercel's server-side environment; never add it to GitHub, a `VITE_` variable, or browser code. Without this separate Vercel setup, the GitHub Pages site still works and the tutor uses its local course-guide mode.
-
-The tutor receives only relevant topic summaries, or the summaries from a requested lecture. It can also add clearly labeled general background when that helps explain an idea. It does not receive quiz answer keys and is instructed to coach students through quiz reasoning without revealing an answer before submission. Replies are capped and use low reasoning effort to keep each request concise.
-
-## Content updates
-
-- `src/data/course-content.js` contains lecture modules and summaries.
-- `src/data/lecture1.js` through `src/data/lecture5.js` contain the question data.
-- `src/data/questions.js` exports the combined question bank.
-
-Source references use the physical page numbers in the supplied PDFs.
-
-## Local data
-
-Progress is saved only in the current browser's local storage. It does not sync between devices. Use **Reset progress** on the Progress page to clear it.
+DM Sans and Fraunces are bundled from Fontsource. Interface icons use Lucide. The original landscape illustration uses inline SVG.

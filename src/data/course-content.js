@@ -1,3 +1,5 @@
+import { advanced } from './advanced.js';
+
 export const modules = [
   {
     id: 'lecture-1', number: '01',
@@ -242,3 +244,22 @@ export const summaries = [
 ];
 
 export const formatSource = (source) => `${source.pdf} · PDF p. ${source.page} — ${source.section}`;
+
+for (const [index, [title, shortTitle, file, rows]] of advanced.entries()) {
+  const n = index + 6;
+  const id = 'lecture-' + n;
+  const pdf = 'Lecture ' + n + ' ' + file + '.pdf';
+  modules.push({id, pdf, title, shortTitle, number: String(n).padStart(2,'0'),
+    description: rows.map(r => r[3]).join(' · '), topics: rows.map(r => r[0])});
+  for (const [topic, first, last, section, summary] of rows) {
+    summaries.push({id: topic, moduleId: id, title: section, summary,
+      sources: [{pdf, page: first+'–'+last, section}], first, last});
+  }
+}
+export const topicById = Object.fromEntries(summaries.map(t => [t.id,t]));
+export function topicFor(n, page) {
+  const m = modules[n-1];
+  const ends = [[9,16,21,34],[11,16,29],[15,21,32],[8,11,16,26],[12,17,20,29]][n-1];
+  if(n===4 && [19,20,21,22].includes(page)) return 'ai-fairness';
+  return m.topics.find((id,i) => page <= (ends?.[i] ?? topicById[id].last)) ?? m.topics[0];
+}

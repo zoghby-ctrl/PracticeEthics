@@ -1,172 +1,116 @@
-import { useState } from 'react';
-import { formatSource, modules, summaries } from './data/course-content.js';
-import { questions, questionsById } from './data/questions.js';
-import { accuracyPercent, emptyProgress, latestMissedIds, loadProgress, recordAttempt, recordSession, resetProgress, saveProgress, uniqueAnsweredCount } from './lib/progress.js';
+import {useEffect,useMemo,useState} from 'react';
+import {LayoutGrid,BookOpen,Layers3,Timer,MoonStar,ChartNoAxesColumn,MessagesSquare,Printer,Archive,Settings2,CloudCheck,CloudOff,Moon,Sun,CalendarClock,Menu,X,GraduationCap,Play,Scale} from 'lucide-react';
+import {loadProgress,saveProgress,metrics,finish,emptyProgress} from './lib/progress.js';
+import {Study,dateDefault,examLabel,makeSession,mixed} from './lib/study.js';
 import HomePage from './components/HomePage.jsx';
 import SummariesPage from './components/SummariesPage.jsx';
 import SessionSetup from './components/SessionSetup.jsx';
 import SessionView from './components/SessionView.jsx';
 import SessionResult from './components/SessionResult.jsx';
-import ProgressPage from './components/ProgressPage.jsx';
+import ProgressPage,{DataActions} from './components/ProgressPage.jsx';
 import TutorPage from './components/TutorPage.jsx';
-import { Icon, PageFooter, makeShuffled } from './components/ui.jsx';
+import {FinalNight,RevisionPack} from './components/Revision.jsx';
+import {Dialog,CheckRow} from './components/Shared.jsx';
+import {PageFooter} from './components/ui.jsx';
 
-const navItems = [
-  { id: 'home', label: 'Home', icon: 'home' },
-  { id: 'summaries', label: 'Summaries', icon: 'book' },
-  { id: 'practice', label: 'Practice', icon: 'target' },
-  { id: 'quizzes', label: 'Quizzes', icon: 'layers' },
-  { id: 'progress', label: 'Progress', icon: 'chart' },
-  { id: 'tutor', label: 'AI Tutor', icon: 'spark' },
+const nav=[
+  ['home','Dashboard',LayoutGrid,'Home'],['lectures','Lectures',BookOpen,'Lectures'],['practice','Question bank',Layers3,'Practice'],
+  ['mock','Mock exams',Timer,'Mocks'],['night','Final Night',MoonStar,'Final Night'],
+  ['progress','My progress',ChartNoAxesColumn],['tutor','Course tutor',MessagesSquare],['print','Revision pack',Printer],['archive','Past paper',Archive]
 ];
-const titleByPage = Object.fromEntries(navItems.map((item) => [item.id, item.label]));
-
-function pickQuestions({ topicId, difficulty, count, shuffleQuestions, shuffleChoices, questionIds }) {
-  let pool = questionIds
-    ? questionIds.map((id) => questionsById[id]).filter(Boolean)
-    : questions.filter((question) => (topicId === 'all' || question.topic === topicId) && (difficulty === 'all' || question.difficulty === difficulty));
-  if (shuffleQuestions) pool = makeShuffled(pool);
-  pool = pool.slice(0, Math.max(1, Math.min(Number(count) || pool.length, pool.length)));
-  return pool.map((question) => ({
-    questionId: question.id,
-    choiceOrder: shuffleChoices ? makeShuffled(question.choices.map((choice) => choice.id)) : question.choices.map((choice) => choice.id),
-  }));
+function Tutor({state}){
+  const [[messages,setMessages],[input,setInput],[isLoading,setIsLoading],[mode,setMode],[error,setError]]=state;
+  return <TutorPage {...{messages,setMessages,input,setInput,isLoading,setIsLoading,mode,setMode,error,setError}}/>;
 }
-
-export default function App() {
-  const [initialProgress] = useState(() => loadProgress());
-  const [page, setPage] = useState('home');
-  const [progress, setProgress] = useState(initialProgress.progress);
-  const [storageAvailable, setStorageAvailable] = useState(initialProgress.persistent);
-  const [selectedModule, setSelectedModule] = useState('all');
-  const [openSummary, setOpenSummary] = useState('ethics-foundations');
-  const [summarySearch, setSummarySearch] = useState('');
-  const [setupTopic, setSetupTopic] = useState('all');
-  const [setupDifficulty, setSetupDifficulty] = useState('all');
-  const [questionCount, setQuestionCount] = useState('10');
-  const [shuffleQuestions, setShuffleQuestions] = useState(true);
-  const [shuffleChoices, setShuffleChoices] = useState(true);
-  const [session, setSession] = useState(null);
-  const [chatMessages, setChatMessages] = useState([{ role: 'assistant', content: 'Ask me to unpack a course idea, connect it to a case, or point you to the lecture pages. I’ll stay grounded in the five PDFs.' }]);
-  const [chatInput, setChatInput] = useState('');
-  const [chatLoading, setChatLoading] = useState(false);
-  const [chatMode, setChatMode] = useState('ready');
-  const [chatError, setChatError] = useState('');
-
-  const answeredCount = uniqueAnsweredCount(progress);
-  const accuracy = accuracyPercent(progress);
-  const missedIds = latestMissedIds(progress);
-  const commitProgress = (updater) => setProgress((current) => {
-    const next = updater(current);
-    setStorageAvailable(saveProgress(next));
-    return next;
-  });
-
-  const startSession = ({ kind = 'practice', topicId = setupTopic, difficulty = setupDifficulty, count = questionCount, questionIds = null } = {}) => {
-    const items = pickQuestions({
-      topicId,
-      difficulty: questionIds ? 'all' : difficulty,
-      count: questionIds ? questionIds.length : count,
-      shuffleQuestions: questionIds ? false : shuffleQuestions,
-      shuffleChoices,
-      questionIds,
-    });
-    if (!items.length) return;
-    const topicName = topicId === 'all' ? 'Across the course' : (summaries.find((item) => item.id === topicId)?.title || 'Topic review');
-    setSession({ kind, topicId, topicName, items, index: 0, selectedChoiceId: null, answers: {}, startedAt: new Date().toISOString(), completed: false, reviewMode: Boolean(questionIds) });
-    setPage(kind === 'quiz' ? 'quizzes' : 'practice');
+export default function App(){
+  const [load]=useState(loadProgress);
+  const [p,setP]=useState(load.progress), [stored,setStored]=useState(load.persistent);
+  const [page,setPage]=useState(p.active?'session':'home'), [result,setResult]=useState(null);
+  const [prefs,setPrefs]=useState(false), [menu,setMenu]=useState(false);
+  const [lecture,setLecture]=useState(1), [filters,setFilters]=useState({});
+  const [now,setNow]=useState(Date.now);
+  const chat=[useState([{role:'assistant',content:'Ask about a case, compare concepts, or type a lecture number to review its key ideas.'}]),useState(''),useState(false),useState('ready'),useState('')];
+  const stats=useMemo(()=>metrics(p),[p.attempts]);
+  const settings=p.settings,theme=settings.theme||'light';
+  const update=next=>{setP(next);setStored(saveProgress(next))};
+  const patch=changes=>update({...p,...changes});
+  const setting=changes=>patch({settings:{...settings,...changes}});
+  const go=(id,params)=>{
+    if(id==='practice'&&params)setFilters(params);
+    if(id==='lectures'&&params)setLecture(params);
+    setPage(id);setMenu(false);setPrefs(false);window.scrollTo(0,0);
   };
-
-  const submitCurrentAnswer = () => {
-    if (!session || session.completed || !session.selectedChoiceId) return;
-    const item = session.items[session.index];
-    const question = questionsById[item.questionId];
-    if (session.answers[question.id]) return;
-    const correct = session.selectedChoiceId === question.correctChoiceId;
-    const at = new Date().toISOString();
-    const answer = { selectedChoiceId: session.selectedChoiceId, correct, at };
-    commitProgress((current) => recordAttempt(current, { questionId: question.id, topicId: question.topic, selectedChoiceId: session.selectedChoiceId, correct, at }));
-    setSession((current) => ({ ...current, answers: { ...current.answers, [question.id]: answer } }));
+  const start=(pool,name,options={})=>{
+    if(!pool.length)return;
+    if(p.active && !window.confirm('Replace the unfinished practice set? Checked answers will stay in your progress.'))return;
+    patch({active:makeSession(pool,name,options)});go('session');
   };
-
-  const continueSession = () => {
-    if (!session) return;
-    if (session.index < session.items.length - 1) {
-      setSession((current) => ({ ...current, index: current.index + 1, selectedChoiceId: null }));
-      return;
-    }
-    const score = Object.values(session.answers).filter((answer) => answer.correct).length;
-    const record = {
-      id: `session-${Date.now()}`,
-      kind: session.reviewMode ? 'review' : session.kind,
-      topicId: session.topicId,
-      topicName: session.topicName,
-      score,
-      total: session.items.length,
-      questionIds: session.items.map((item) => item.questionId),
-      completedAt: new Date().toISOString(),
+  const quick=()=>start(mixed(stats),'Mixed review');
+  const showResult=r=>{setResult(r);go('result')};
+  const submit=(s=p.active)=>{
+    const {updated,record}=finish(p,s);
+    update(updated);showResult(record);
+  };
+  const restore=next=>{update(next);go(next.active?'session':'progress')};
+  const reset=()=>{if(window.confirm('Clear all attempts, bookmarks, readings and exam history? This keeps your study settings.'))restore({...emptyProgress(),settings})};
+  const focus=page==='session'&&p.active;
+  const inExam=focus&&p.active.kind!=='practice';
+  useEffect(()=>{
+    const interval=setInterval(()=>setNow(Date.now()),30000);
+    const key=e=>{
+      if(e.key==='Escape')setMenu(false);
+      if(!focus&&!prefs&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
+        e.preventDefault();go('practice',{});setTimeout(()=>document.querySelector('#bank-search')?.focus(),40);
+      }
     };
-    commitProgress((current) => recordSession(current, record));
-    setSession((current) => ({ ...current, completed: true, result: record }));
-  };
-
-  const reviewQuestions = (ids, topicId = 'all') => startSession({ kind: 'practice', topicId, difficulty: 'all', questionIds: ids });
-  const clearProgress = () => {
-    if (!window.confirm('Reset all locally saved progress and quiz history on this device?')) return;
-    const cleared = resetProgress();
-    setProgress(emptyProgress());
-    setStorageAvailable(cleared);
-    setSession(null);
-  };
-  const goToProgress = () => { setSession(null); setPage('progress'); };
-
-  const renderSession = (kind) => {
-    const relevant = session?.kind === kind;
-    if (!relevant) return <SessionSetup
-      pageType={kind} topic={setupTopic} setTopic={setSetupTopic} difficulty={setupDifficulty} setDifficulty={setSetupDifficulty}
-      count={questionCount} setCount={setQuestionCount} shuffleQuestions={shuffleQuestions} setShuffleQuestions={setShuffleQuestions}
-      shuffleChoices={shuffleChoices} setShuffleChoices={setShuffleChoices} onStart={() => startSession({ kind })}
-      missedCount={kind === 'practice' ? missedIds.length : undefined}
-      onStartMissed={kind === 'practice' ? () => reviewQuestions(missedIds) : undefined}
-    />;
-    if (session.completed) return <SessionResult session={session} onRetry={(ids) => reviewQuestions(ids)} onExit={() => setSession(null)} onProgress={goToProgress} />;
-    return <SessionView session={session} onSelect={(choiceId) => setSession((current) => ({ ...current, selectedChoiceId: choiceId }))} onSubmit={submitCurrentAnswer} onContinue={continueSession} onExit={() => setSession(null)} />;
-  };
-
-  return <div className="app-shell">
-    <aside className="sidebar" aria-label="Course navigation">
-      <button className="brand" onClick={() => setPage('home')} aria-label="Ethics, in Practice home">
-        <span className="brand-mark"><span>e</span><i /></span><span className="brand-copy"><strong>ethics, in practice</strong><small>COURSE REVISION</small></span>
-      </button>
-      <div className="nav-caption">STUDY SPACE</div>
-      <nav className="primary-nav" aria-label="Main navigation">
-        {navItems.map((item) => <button key={item.id} className={`nav-link ${page === item.id ? 'active' : ''}`} onClick={() => setPage(item.id)} aria-current={page === item.id ? 'page' : undefined}>
-          <Icon name={item.icon} size={18} /><span>{item.label}</span>{item.id === 'tutor' && <span className="nav-optional">OPTIONAL</span>}
-        </button>)}
-      </nav>
-      <div className="sidebar-spacer" />
-      <div className="sidebar-progress">
-        <div className="side-progress-heading"><span>Your progress</span><strong>{Math.round((answeredCount / questions.length) * 100)}%</strong></div>
-        <div className="progress-track" role="progressbar" aria-label="Question bank coverage" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round((answeredCount / questions.length) * 100)}><span style={{ width: `${(answeredCount / questions.length) * 100}%` }} /></div>
-        <p>{answeredCount} of {questions.length} questions explored</p><button className="text-link" onClick={() => setPage('progress')}>View progress <Icon name="arrow" size={14} /></button>
-      </div>
-      <div className={`local-status ${storageAvailable ? '' : 'volatile'}`}><span className="status-dot" /><span>{storageAvailable ? 'Saved locally on this device' : 'Storage unavailable · session only'}</span></div>
-    </aside>
-
-    <div className="main-shell">
-      <header className="topbar"><div className="topbar-title-wrap"><span className="topbar-kicker">ETHICAL & PROFESSIONAL ISSUES IN COMPUTING</span><h2>{titleByPage[page] || 'Home'}</h2></div>
-        <div className="topbar-meta"><span className="topbar-pill"><Icon name="file" size={14} /> 5 lecture sources</span><span className="topbar-dot" /><span>{questions.length} questions</span></div>
+    window.addEventListener('keydown',key);
+    return ()=>{clearInterval(interval);window.removeEventListener('keydown',key)};
+  },[!!focus,prefs]);
+  const exam=settings.exam||dateDefault;
+  const provider={p,stats,patch,setting,go,start,quick,submit,showResult,restore,reset,stored,now,lecture,setLecture,filters,setFilters,openSettings:()=>setPrefs(true)};
+  const themeButton=<button className="icon-btn" aria-label={theme==='light'?'Use dark theme':'Use light theme'} title="Toggle theme" onClick={()=>setting({theme:theme==='light'?'dark':'light'})}>{theme==='light'?<Moon size={19}/>:<Sun size={20}/>}</button>;
+  const navButton=([id,label,Icon,short],mobile=false)=><button key={id} onClick={()=>go(id)} className={page===id?'current':''} aria-current={page===id?'page':undefined}><Icon size={mobile?21:19}/><span>{mobile?short:label}</span>{!mobile&&id==='practice'&&stats.missed.length>0&&<small className="count">{stats.missed.length}</small>}</button>;
+  return <Study.Provider value={provider}><div className={'app '+(focus?'focus':'')} data-theme={theme}>
+    {!focus&&<>
+      {menu&&<button aria-label="Close menu" className="overlay" onClick={()=>setMenu(false)}/>}
+      <aside className={'sidebar '+(menu?'open':'')}>
+        <div className="row between"><button className="brand" onClick={()=>go('home')}><span className="logo"><Scale size={24}/></span><span>Practice<b>Ethics</b></span><small>2.0</small></button><button className="icon-btn mobile-only" aria-label="Close navigation" onClick={()=>setMenu(false)}><X size={19}/></button></div>
+        <nav className="nav" aria-label="Study"><div className="nav-label">Study space</div>{nav.slice(0,5).map(n=>navButton(n))}
+        <div className="nav-label">Tools</div>{nav.slice(5,8).map(n=>navButton(n))}
+        <div className="nav-label">Archive</div>{navButton(nav[8])}</nav>
+        <div className="sidebar-bottom"><button onClick={()=>setPrefs(true)}><Settings2 size={19}/>Study settings</button>
+        <div className="save-note">{stored?<CloudCheck size={17}/>:<CloudOff size={17}/>}{stored?'Saved on this device':'Storage unavailable'}</div></div>
+      </aside>
+      <header className="topbar"><div className="row"><button className="icon-btn mobile-only" aria-label="Open navigation" onClick={()=>setMenu(true)}><Menu size={21}/></button>
+        <span className="course-code"><GraduationCap size={19}/><span className="desktop-code">ECU · HU2100</span><span className="mobile-code">PracticeEthics</span></span><span className="course-name">Ethical &amp; Professional Issues in Computing</span></div>
+        <div className="row tools"><button className="deadline" onClick={()=>setPrefs(true)} title="Edit exam date and time"><CalendarClock size={16}/>{examLabel(exam,now)}</button>{themeButton}<button className="icon-btn full-only" aria-label="Study settings" onClick={()=>setPrefs(true)}><Settings2 size={19}/></button></div>
       </header>
-      <main className="main-content" id="main-content">
-        {page === 'home' && <HomePage answeredCount={answeredCount} accuracy={accuracy} progress={progress} onStart={() => startSession({ kind: 'practice', topicId: 'all', difficulty: 'all', count: 10 })} onOpenSummaries={() => setPage('summaries')} onOpenModule={(id) => { setSelectedModule(id); setPage('summaries'); }} />}
-        {page === 'summaries' && <SummariesPage selectedModule={selectedModule} setSelectedModule={setSelectedModule} search={summarySearch} setSearch={setSummarySearch} openSummary={openSummary} setOpenSummary={setOpenSummary} onPractice={(topicId) => { setSession(null); setSetupTopic(topicId); setSetupDifficulty('all'); setPage('practice'); }} />}
-        {page === 'practice' && <div className="page-view">{renderSession('practice')}</div>}
-        {page === 'quizzes' && <div className="page-view">{renderSession('quiz')}</div>}
-        {page === 'progress' && <ProgressPage progress={progress} answeredCount={answeredCount} accuracy={accuracy} missedIds={missedIds} onReviewMissed={() => reviewQuestions(missedIds)} onRetryTopic={(id) => reviewQuestions(latestMissedIds(progress).filter((questionId) => questionsById[questionId]?.topic === id), id)} onReset={clearProgress} storageAvailable={storageAvailable} />}
-        {page === 'tutor' && <TutorPage messages={chatMessages} setMessages={setChatMessages} input={chatInput} setInput={setChatInput} isLoading={chatLoading} setIsLoading={setChatLoading} mode={chatMode} setMode={setChatMode} error={chatError} setError={setChatError} />}
-        <PageFooter />
-      </main>
-    </div>
-  </div>;
+      <nav className="bottom-nav" aria-label="Mobile navigation">{nav.slice(0,5).map(n=>navButton(n,true))}</nav>
+    </>}
+    <main id="main-content">
+      {!stored&&<div className="notice">Storage unavailable. Export your progress before closing this page.</div>}
+      {!focus&&p.active&&page!=='home'&&<button className="resume" onClick={()=>go('session')}><Play size={16}/> Resume {p.active.topicName} · {p.active.index+1} / {p.active.items.length}</button>}
+      <div className="enter" key={page}>
+        {page==='home'&&<HomePage/>}
+        {page==='lectures'&&<SummariesPage/>}
+        {['practice','mock','archive'].includes(page)&&<SessionSetup mode={page}/>}
+        {page==='night'&&<FinalNight/>}
+        {page==='print'&&<RevisionPack/>}
+        {page==='progress'&&<ProgressPage/>}
+        {page==='tutor'&&<Tutor state={chat}/>}
+        {focus&&<SessionView themeButton={themeButton}/>}
+        {page==='result'&&result&&<SessionResult result={result}/>}
+      </div>
+      {!focus&&<PageFooter/>}
+    </main>
+    {prefs&&!inExam&&<Dialog title="Study settings" close={()=>setPrefs(false)}>
+      <label className="field">Exam date<input type="date" value={exam.slice(0,10)} onChange={e=>e.target.value&&setting({exam:e.target.value+exam.slice(10)})}/></label>
+      <label className="field">Start time · optional<input type="time" value={exam.slice(11)} onChange={e=>setting({exam:exam.slice(0,10)+(e.target.value?'T'+e.target.value:'')})}/></label>
+      <small>Local time. Leave the time blank for a day countdown.</small>
+      <CheckRow label="Dark theme" checked={theme==='dark'} change={v=>setting({theme:v?'dark':'light'})}/>
+      <CheckRow label="Egyptian Arabic study tips · بالمصري" checked={settings.arabic} change={v=>setting({arabic:v})}/>
+      <p className="small">Arabic tips explain each lecture’s key distinction. Questions stay in English.</p>
+      <DataActions/><button className="primary wide" onClick={()=>setPrefs(false)}>Done</button>
+    </Dialog>}
+  </div></Study.Provider>
 }
-

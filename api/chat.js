@@ -1,5 +1,4 @@
-import {createHash,timingSafeEqual} from 'node:crypto';
-import {reserve, model, outputLimit, inputBytes} from '../src/lib/tutor-budget.js';
+import {reserve, remainingCalls, model, outputLimit, inputBytes} from '../src/lib/tutor-budget.js';
 import { formatSource, summaries } from '../src/data/course-content.js';
 
 const stopWords = new Set(['about','after','also','and','are','can','could','does','from','have','help','into','what','when','where','which','with','would','your','this','that','the','why','how','explain','please','tell','give','some','more','than','then','them','they','their','was','were','will','should','course','lecture','pdf','notes','five','four','three','two','one','first','second','third','fourth','fifth']);
@@ -39,21 +38,20 @@ export default async function handler(req, res) {
   if(req.headers.origin!==allowedOrigin) return sendJson(res,403,{error:'Origin denied'});
   res.setHeader('Access-Control-Allow-Origin',allowedOrigin);
   if(req.method==='OPTIONS'){
-    res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers','Content-Type, X-Tutor-Pass');
+    res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers','Content-Type');
     res.statusCode=204;
     return res.end();
-  }
-  if(req.method!=='POST')return sendJson(res,405,{error:'Use POST.'});
-  const hash=process.env.TUTOR_PASS_HASH?.trim();
-  const pass=req.headers['x-tutor-pass'];
-  if(!hash || !/^[a-f0-9]{64}$/.test(hash) || typeof pass!=='string' || !/^[a-f0-9]{24}$/.test(pass) ||
-    !timingSafeEqual(Buffer.from(hash,'hex'),createHash('sha256').update(pass).digest())){
-    return sendJson(res,401,{error:'Tutor pass required.'});
   }
   const key=process.env.OPENAI_API_KEY?.trim();
   if(!key || !process.env.BLOB_READ_WRITE_TOKEN) return sendJson(res,503,{error:'Tutor setup is incomplete.'});
 
+  if(req.method==='GET'){
+    try { return sendJson(res,200,{remaining:await remainingCalls()}); }
+    catch { return sendJson(res,503,{error:'Shared allowance unavailable.'}); }
+  }
+  if(req.method!=='POST')return sendJson(res,405,{error:'Use GET or POST.'});
+  if(!/^application\/json\b/i.test(req.headers['content-type']||''))return sendJson(res,415,{error:'Use JSON.'});
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const message = typeof body.message === 'string' ? body.message.trim().slice(0, 1800) : '';
   if (!message) return sendJson(res, 400, { error: 'A question is required.' });
@@ -70,7 +68,7 @@ export default async function handler(req, res) {
   const directAnswerRequest = /\b(which (?:option|choice|answer)|correct answer|give me the answer|just the answer|what should i select|is (?:a|b|c|d) correct)\b/i.test(message)
     || ((message.match(/\b[A-D][).:]/g) || []).length >= 3);
 
-  const instructions = `You are a helpful university Ethics tutor. The supplied lecture summaries are the primary course source, but you are not restricted to repeating them. Explain ideas clearly in your own words, use simple examples or analogies when useful, and connect related ideas. When asked to explain or summarize a whole lecture, synthesize the supplied summaries for that lecture into a concise overview.
+  const instructions = `You are a helpful university Ethics tutor. The supplied lecture summaries are the primary course source, but you are not restricted to repeating them. Reply in the language of the question. Explain ideas clearly in your own words, use simple examples or analogies when useful, and connect related ideas. When asked to explain or summarize a whole lecture, synthesize the supplied summaries for that lecture into a concise overview.
 
 For claims supported by the supplied course context, cite the exact PDF filename, physical page, and section. If you add general background that is not stated in the PDFs, label that part “Supplemental background” and never present it as course material. If the PDFs do not cover a question, do not stop at a refusal: briefly say the course notes do not cover it, then give a careful general explanation labeled as supplemental. Do not fabricate PDF citations. Keep answers focused, usually under 200 words.
 

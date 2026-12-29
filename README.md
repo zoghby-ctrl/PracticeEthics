@@ -39,7 +39,7 @@ The revised 276-question PDF repeats the ten sheets. Keys were compared by answe
 
 ## Tutor
 
-The local guide searches ten lectures. The GitHub Pages build uses VITE_AI_ENDPOINT_ENABLED and VITE_AI_API_BASE_URL for the optional Vercel endpoint. Production uses OPENAI_API_KEY, TUTOR_PASS_HASH and a private BLOB_READ_WRITE_TOKEN. Never publish secrets, the private unlock file or its URL.
+The local guide searches ten lectures. The GitHub Pages build uses VITE_AI_ENDPOINT_ENABLED and VITE_AI_API_BASE_URL for the public Vercel tutor. Production uses OPENAI_API_KEY and BLOB_READ_WRITE_TOKEN on the server only. Anyone can use the shared allowance without signing in. A missing or invalid ledger blocks all paid calls. When the allowance runs out, local summary search remains available.
 
 The budget store reserves $0.005 permanently before each standard GPT-5.4 nano call, up to 198 attempts shared across devices. There is no automatic reset. Preserving the private store and its ledger across deployments is essential. The estimate assumes $0.20 input and $1.25 output per million text tokens. Recheck pricing before changing models. This protects requests through this deployment only. It does not limit other uses of a key or set provider account limits.
 

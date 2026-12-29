@@ -17,7 +17,7 @@ import {PageFooter} from './components/ui.jsx';
 const nav=[
   ['home','Dashboard',LayoutGrid,'Home'],['lectures','Lectures',BookOpen,'Lectures'],['practice','Question bank',Layers3,'Practice'],
   ['mock','Mock exams',Timer,'Mocks'],['night','Final Night',MoonStar,'Final Night'],
-  ['progress','My progress',ChartNoAxesColumn],['tutor','Course tutor',MessagesSquare],['print','Revision pack',Printer]
+  ['progress','My progress',ChartNoAxesColumn],['tutor',import.meta.env.VITE_AI_ENDPOINT_ENABLED==='true'?'AI tutor':'Course guide',MessagesSquare],['print','Revision pack',Printer]
 ];
 function Tutor({state}){
   const [[messages,setMessages],[input,setInput],[isLoading,setIsLoading],[mode,setMode],[error,setError]]=state;
@@ -26,7 +26,7 @@ function Tutor({state}){
 export default function App(){
   const [load]=useState(loadProgress);
   const [p,setP]=useState(load.progress), [stored,setStored]=useState(load.persistent);
-  const [page,setPage]=useState(p.active?'session':openTutor?'tutor':'home'), [result,setResult]=useState(null);
+  const [page,setPage]=useState(openTutor?'tutor':p.active?'session':'home'), [result,setResult]=useState(null);
   const [prefs,setPrefs]=useState(false), [menu,setMenu]=useState(false);
   const [lecture,setLecture]=useState(1), [filters,setFilters]=useState({});
   const [now,setNow]=useState(Date.now);

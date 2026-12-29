@@ -556,3 +556,45 @@ html:has(dialog[open]){overflow:hidden}
 .tutor-access small{display:block;margin-top:7px}
 .tutor-access input#tutor-pass{flex:1;min-width:min(190px,100%);max-width:340px}
 .tutor-connection-note{margin-bottom:15px}
+
+.xp-card{display:grid;gap:10px;flex:none;width:100%;padding:13px 12px;border:1px solid var(--line);background:var(--soft);border-radius:14px;font-size:12.5px;font-variant-numeric:tabular-nums;text-align:left}
+.xp-card:hover{border-color:var(--faint)}
+.xp-card .row{gap:3px}
+.xp-card b{display:flex;align-items:center;gap:4px;letter-spacing:-.025em;white-space:nowrap}
+.xp-card b svg{color:var(--gold)}
+.xp-card b+b,.xp-card b+b svg,.live-score b{color:var(--accent)}
+.xp-card .row:last-child{color:var(--muted);font-size:11.5px;font-weight:550}
+.xp-track{height:5px;border-radius:8px;overflow:hidden;background:var(--track)}
+.xp-track i{display:block;background:var(--accent);height:100%;border-radius:inherit}
+.music-btn[aria-pressed=true]{background:var(--wash);color:var(--accent)}
+input.music-volume{accent-color:var(--accent);padding:0;height:20px;border:0;cursor:pointer}
+.audio-warning{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:12px 16px;border-radius:12px;z-index:40;font-size:14px}
+@media(max-height:900px){
+ .sidebar .brand{min-height:65px}
+ .nav-label,.nav-label:first-child{padding-top:13px;padding-bottom:3px}
+ .nav button{height:40px}
+ .sidebar-bottom{padding-top:10px}
+ .save-note{margin-top:3px;padding-top:10px}
+}
+@media(max-height:775px){
+ .nav{gap:2px}
+ .nav button{height:36px}
+ .nav-label,.nav-label:first-child{padding-top:9px}
+ .xp-card{gap:6px;padding-block:10px}
+}
+@media(max-width:440px){
+ .course-code svg,.session-head .logo{display:none}
+ .session-head>.row:first-child{min-width:0}
+ .session-head strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .session-head>.row:last-child{flex:none;gap:2px}
+ .session-line{font-size:13px}
+ .session-line span{font-size:12px}
+ .topbar .tools{gap:0}
+ .topbar .deadline{padding-inline:8px;font-size:11px}
+}
+@media(max-width:370px){
+ .topbar .deadline svg{display:none}
+ .topbar .course-code .mobile-code{font-size:13px}
+ .topbar{padding-inline:4px}
+ .session-head .icon-btn{width:33px}
+}

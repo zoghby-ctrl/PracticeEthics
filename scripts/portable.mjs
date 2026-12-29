@@ -7,8 +7,9 @@ let html=readFileSync('dist/index.html','utf8');
 const sources = process.argv[3], pdfs={};
 if(sources) for(const m of modules)pdfs['L'+Number(m.number)]=readFileSync(join(sources,m.pdf)).toString('base64');
 const css=read(html.match(/<link[^>]*rel="stylesheet"[^>]*href="([^"]+)"/)[1])
-  .replace(/url\(["']?([^'")]+\.woff2)["']?\)/g,(_,src)=>'url('+data(join('dist','assets',basename(src)),'font/woff2')+')');
-const js=read(html.match(/<script[^>]*src="([^"]+)"/)[1]);
+  .replace(/url\(["'`]?([^'")]+\.woff2)["'`]?\)/g,(_,src)=>'url('+data(join('dist','assets',basename(src)),'font/woff2')+')');
+let js=read(html.match(/<script[^>]*src="([^"]+)"/)[1]);
+js=js.replace(/(["'`])(?:[^"'`]*\/)?(late-hours-[\w-]+\.mp3)\1/g,(_,quote,file)=>quote+data(join('dist','assets',file),'audio/mpeg')+quote);
 html=html.replace(/<link[^>]*rel="icon"[^>]*>/,()=>'<link rel="icon" href="'+data('dist/favicon.svg','image/svg+xml')+'">')
   .replace(/<link[^>]*rel="stylesheet"[^>]*>/,()=>'<style>'+css+'</style>')
   .replace(/<script[^>]*src="[^"]+"[^>]*><\/script>/,'')

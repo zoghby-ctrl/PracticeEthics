@@ -13,7 +13,7 @@ An unofficial, local-first revision app for Ethical and Professional Issues in C
 
 ## Progress
 
-The existing localStorage key `ethics-revision-progress-v1` and all original question IDs are preserved. Coverage counts distinct checked questions. Accuracy uses all checked attempts. A question is mastered after two consecutive correct answers on it. A miss resets the streak. Self-graded responses count. Focus areas use the most recent answer for each attempted question.
+The existing localStorage key `ethics-revision-progress-v1` and all original question IDs are preserved. The sidebar shows overall accuracy, 10 XP per first correct answer and a one-time 5 XP bonus for mastery. Each 200 XP earns a level. Music starts only on request and volume is in Study settings. Coverage counts distinct checked questions. Accuracy uses all checked attempts. A question is mastered after two consecutive correct answers on it. A miss resets the streak. Self-graded responses count. Focus areas use the most recent answer for each attempted question.
 
 Data stays with the current browser and origin. The standalone file, a local server and GitHub Pages have separate storage. Export a JSON backup from **My progress** or **Study settings** before switching devices, browsers or file locations. Restore replaces local data after confirmation. Browser storage for file URLs or private browsing can vary.
 
@@ -40,7 +40,7 @@ The revised 276-question PDF repeats the ten sheets. Keys were compared by answe
 
 ## Tutor
 
-The local guide searches ten lectures. The GitHub Pages build uses VITE_AI_ENDPOINT_ENABLED and VITE_AI_API_BASE_URL for the optional Vercel endpoint. Production uses PRACTICEETHICS_OPENAI_KEY, TUTOR_PASS_HASH and a private BLOB_READ_WRITE_TOKEN. Never publish secrets, the private unlock file or its URL. The previous key variable is ignored.
+The local guide searches ten lectures. The GitHub Pages build uses VITE_AI_ENDPOINT_ENABLED and VITE_AI_API_BASE_URL for the optional Vercel endpoint. Production uses OPENAI_API_KEY, TUTOR_PASS_HASH and a private BLOB_READ_WRITE_TOKEN. Never publish secrets, the private unlock file or its URL.
 
 The budget store reserves $0.005 permanently before each standard GPT-5 mini call, up to 198 attempts shared across devices. There is no automatic reset. Preserving the private store and its ledger across deployments is essential. The estimate assumes $0.25 input and $2 output per million text tokens. Recheck pricing before changing models. This protects requests through this deployment only. It does not limit other uses of a key or set provider account limits.
 

@@ -34,8 +34,8 @@ export function Feedback({q,a,review=false}){
     <Refs q={q}/>{q.group!=='paper'&&<Arabic n={q.n}/>}
   </section>
 }
-export default function SessionView({themeButton}){
-  const {p,patch,submit,go}=useStudy(),s=p.active;
+export default function SessionView({themeButton,musicButton}){
+  const {p,patch,submit,go,stats}=useStudy(),s=p.active;
   const item=s.items[s.index],q=questionsById[item.questionId],a=s.answers[q.id],value=s.values[q.id]||'';
   const exam=s.kind!=='practice',archive=s.kind==='paper',last=s.index===s.items.length-1,isText=written(q);
   const [show,setShow]=useState(false), [dialog,setDialog]=useState(''), [time,setTime]=useState(Date.now);
@@ -73,7 +73,7 @@ export default function SessionView({themeButton}){
   };
   useEffect(()=>{
     const key=e=>{
-      if(dialog||e.altKey||e.ctrlKey||e.metaKey||e.repeat||e.target.tagName==='TEXTAREA')return;
+      if(dialog||e.altKey||e.ctrlKey||e.metaKey||e.repeat||e.target.tagName==='TEXTAREA'||e.target.tagName==='INPUT')return;
       const k=e.key.toLowerCase();
       if(k==='enter'&&e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible')&&!e.target.classList.contains('answer-option'))return;
       const i='abcd'.indexOf(k),idx=i<0?Number(k)-1:i;
@@ -90,8 +90,8 @@ export default function SessionView({themeButton}){
   const saveFlag=()=>update({flags:toggle(s.flags,q.id)});
   return <div className="session">
     <div className="row between session-head"><div className="row"><span className="logo"><Scale size={22}/></span><strong>{s.topicName}</strong></div>
-      <div className="row">{exam&&<span className={'timer '+(remaining<60?'urgent':'')}><Timer size={17}/>{num(Math.floor(remaining/60))}:{num(remaining%60)}</span>}{themeButton}<button className="secondary sm" onClick={exit}>{exam?'Exit':<><Pause size={15}/> Pause</>}</button></div></div>
-    <div className="row between session-line"><b>Question {s.index+1} of {s.items.length}</b><span>{done} {exam?'answered':'checked'}</span></div>
+      <div className="row">{exam&&<span className={'timer '+(remaining<60?'urgent':'')}><Timer size={17}/>{num(Math.floor(remaining/60))}:{num(remaining%60)}</span>}{musicButton}{themeButton}<button className="secondary sm" onClick={exit}>{exam?'Exit':<><Pause size={15}/> Pause</>}</button></div></div>
+    <div className="row between session-line"><b>Question {s.index+1} of {s.items.length}</b>{exam?<span>{done} answered</span>:<span className="live-score" aria-live="polite">{Object.values(s.answers).filter(a=>a.correct).length}/{done} correct · <b>{stats.xp} XP</b></span>}</div>
     <ProgressBar value={100*done/s.items.length} label="Answered"/>
     <section className="card pad question" key={q.id}>
       <div className="row between"><div className="row wrap"><span className="tag mint">{archive?(q.number<=60?'Section 1':'Section 2'):'Lecture '+q.n}</span>

@@ -62,10 +62,15 @@ export const toggle=(arr,id)=>arr.includes(id)?arr.filter(v=>v!==id):[...arr,id]
 export const pct=(n,d)=>d?Math.round(n/d*100):0;
 export function metrics(p) {
   const latest=new Map(),run=new Map();
+  const rewarded=new Set(), mastered=new Set();
   let right=0;
   for(const a of p.attempts){
     if (!isCurrent(a.questionId)) continue;
     right+=Number(a.correct);
+    if(a.correct){
+      rewarded.add(a.questionId);
+      if(run.get(a.questionId)) mastered.add(a.questionId);
+    }
     latest.set(a.questionId,a);
     run.set(a.questionId,a.correct?(run.get(a.questionId)||0)+1:0);
   }
@@ -79,7 +84,8 @@ export function metrics(p) {
   const weak=summaries.map(t=>({...t,...groupStats(questions.filter(q=>q.topic===t.id))}))
     .filter(t=>t.errors.length).sort((a,b)=>a.accuracy-b.accuracy || b.errors.length-a.errors.length);
   const lectures=modules.map(m=>({...m,...groupStats(questions.filter(q=>q.moduleId===m.id))}));
-  return {run,latest,weak,lectures,missed,mastery,coverage:latest.size,accuracy:pct(right,p.attempts.length),attempts:p.attempts.length};
+  const xp=10*rewarded.size+5*mastered.size;
+  return {xp,level:1+Math.floor(xp/200),right,run,latest,weak,lectures,missed,mastery,coverage:latest.size,accuracy:pct(right,p.attempts.length),attempts:p.attempts.length};
 }
 export function exportProgress(p) {
   const data=new Blob([JSON.stringify({application:'PracticeEthics',version:2,progress:p},null,2)],{type:'application/json'});
